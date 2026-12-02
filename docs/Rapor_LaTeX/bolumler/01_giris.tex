@@ -1,0 +1,24 @@
+\chapter{GİRİŞ}
+Modern endüstriyel üretim hatlarında kalite kontrol süreçleri, ürün güvenilirliğini ve tüketici sağlığını doğrudan belirleyen en kritik aşamalardan biridir. Özellikle ilaç (farmasötik) ve gıda takviyesi üretim endüstrisinde, dakikada yüzlerce kapsülün aktığı üretim bantlarında hatalı ürünlerin (ezik, kırık, çatlak, çapaklı, lekeli veya standart dışı boyuttaki kapsüllerin) hatasız biçimde tespit edilerek sağlam ürünlerden ayrıştırılması gerekmektedir \cite{galata2021pharma}. Geleneksel üretim tesislerinde insan operatörler tarafından gözle yapılan denetimler; dikkat dağınıklığı, göz yorgunluğu, öznel değerlendirme farklılıkları ve yüksek üretim hızlarına yetişememe gibi ciddi kısıtlamalar barındırmaktadır \cite{goodfellow2016,lecun2015}.
+
+\section{Problemin Tanımı ve Önemi}
+İlaç endüstrisinde sert jelatin veya bitkisel kapsüllerin üretim ve dolum aşamalarında mekanik sıkışma, kapak-gövde ayrılması, yüzey ezilmesi, kırılma ve renk homojensizliği gibi fiziksel kusurlar meydana gelebilmektedir. Bu kusurlu kapsüllerin ambalajlama (blister) aşamasına geçmesi; hem ilaç dozaj güvenliğini tehlikeye atmakta hem de üretim partilerinin geri çağrılmasına ve yüksek mali kayıplara neden olmaktadır. Mevcut ticari optik denetim makineleri çok yüksek döviz maliyetlerine sahip olup kapalı kutu (black-box) mimarileri sebebiyle yerel işletmeler ve Ar-Ge laboratuvarları tarafından özelleştirilememektedir.
+
+Bu tasarım projesinde ele alınan temel mühendislik problemi; tek sıra halinde eğimli bir rampa üzerinden akan kapsüllerin optik sensörle gerçek zamanlı olarak algılanması, endüstriyel USB kamera ile sıfır gecikmeli ($30\text{ FPS}$) görüntüsünün yakalanması, bilgisayarlı görü ve derin öğrenme modelleriyle milisaniyeler içinde sınıflandırılması ve mikrodenetleyici denetimli bir servo ayırıcı kanat vasıtasıyla sağlam ve kusurlu kapsüllerin fiziksel olarak farklı toplama kutularına yönlendirilmesidir.
+
+\section{Projenin Amacı ve Kapsamı}
+Bu çalışmanın temel amacı, gömülü sistem donanımı ile yüksek performanslı masaüstü görüntü işleme yazılımını bütünleştiren, gerçek zamanlı ve otonom bir endüstriyel kapsül kalite kontrol ve ayırma sistemi (CapsuX) geliştirmektir. Proje kapsamında gerçekleştirilen ve planlanan temel hedefler şunlardır:
+
+\begin{itemize}
+    \item Kapsüllerin takılmadan ve üst üste binmeden tek sıra halinde akmasını sağlayan, $\%8$ ($\approx 4.6^\circ$) eğimli, $710\text{ mm}$ ($71\text{ cm}$) toplam uzunluğa sahip milimetrik rampa ve V-Huni mekaniğinin tasarlanması.
+    \item Arduino UNO R3 mikrodenetleyicisi üzerinde donanım kesmesi (\texttt{External Interrupt - Pin 2}) ile çalışan TCRT5000 kızılötesi (IR) optik sensör ve SG90 servo motorlu ayırıcı mekanizmanın gerçeklenmesi.
+    \item Qt 6.12.0 (C++17) ve OpenCV 4.14.0 kütüphaneleri kullanılarak endüstriyel karanlık temalı (Dark HMI) bir kontrol, izleme ve telemetri arayüzünün geliştirilmesi.
+    \item AselsanNet'ten temin edilen harici endüstriyel USB kameranın DirectShow (\texttt{cv::CAP\_DSHOW}) arka ucu ve tek karelik tampon bellek (\texttt{CAP\_PROP\_BUFFERSIZE = 1}) optimizasyonu ile $1280\times 720$ HD çözünürlükte sisteme entegre edilmesi.
+    \item Kamera-sensör-servo senkronizasyonu, YOLOv8 (\texttt{best.onnx}) derin öğrenme çıkarım motoru ve LED/Buzzer endüstriyel ikaz (Andon) sisteminin kapalı çevrim (closed-loop) otomasyon olarak birleştirilmesi.
+\end{itemize}
+
+\section{Sistemin Özgün Değeri ve Mühendislik Katkıları}
+CapsuX projesi, yalnızca kuramsal bir simülasyon olarak kalmayıp fiziksel donanım bileşenleri (Arduino UNO, TCRT5000 IR sensör, SG90 servo motor, AselsanNet endüstriyel USB kamera) ile C++ tabanlı yerel (native) masaüstü yazılımının uçtan uca entegrasyonunu sağlamaktadır. Yorumlamalı diller (örneğin Python) yerine doğrudan derlenmiş C++17, Qt6 ve OpenCV 4.14.0 mimarisinin tercih edilmesi sayesinde arayüz donmaları önlenmiş ve milisaniye altı seri haberleşme tepki süreleri elde edilmiştir. Ayrıca farklı derleyici mimarileri (MSVC ve MinGW GCC) arasındaki ikili arayüz (ABI) uyumsuzluğuna getirilen özel sembol köprüsü çözümü, çalışma zamanında kamera değiştirme (hot-swap) yeteneği ve donanım kopmalarına karşı geliştirilen hata toleranslı (Fail-Safe) yapı, projeye endüstriyel standartlarda bir güvenilirlik kazandırmaktadır.
+
+\section{Raporun Organizasyonu}
+Raporun ikinci bölümünde endüstriyel görüntü işleme literatürü, eğimli rampa kinematiği ve derin öğrenme formülasyonu sunulmaktadır. Üçüncü bölümde sistemin blok şeması, veri akış diyagramı (DFD), UML modelleri, gereksinim analizleri ve milimetrik mekanik rampa tasarımı detaylandırılmaktadır. Dördüncü bölümde gömülü yazılım, Qt6 C++ arayüzü, OpenCV kamera entegrasyonu ve geliştirme sürecinde çözülen teknik uyumsuzluklar açıklanmaktadır. Beşinci bölümde performans testleri, enerji analizi, prototip/seri üretim maliyet analizi ve iş-zaman çizelgesi verilmekte; altıncı bölümde ise sonuçlar ve gelecek çalışmalar değerlendirilmektedir.

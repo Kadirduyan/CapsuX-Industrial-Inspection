@@ -1,0 +1,12 @@
+\chapter{SONUÇLAR VE ÖNERİLER}
+Bu mühendislik tasarımı çalışmasında, farmasötik kapsüllerin gerçek zamanlı optik algılanması, endüstriyel kamera ile görüntülenmesi ve kusurlu kapsüllerin otonom olarak ayrıştırılması amacıyla geliştirilen \textbf{CapsuX} sisteminin donanım, yazılım ve milimetrik mekanik mimarisi başarıyla tamamlanmıştır.
+
+Şimdiye kadar gerçekleştirilen çalışmalar sonucunda elde edilen somut çıktılar şunlardır:
+\begin{enumerate}
+    \item Arduino UNO R3 üzerinde dış kesme (\texttt{Pin 2 - FALLING}) ile çalışan TCRT5000 kızılötesi sensör ve SG90 servo motorlu ayırıcı mekanizma gerçeklenmiş; $200\text{ ms}$ yazılımsal gürültü sönümleme ile hatasız kapsül tetiklemesi sağlanmıştır.
+    \item Qt 6.12.0 (C++17) üzerinde endüstriyel karanlık temalı HMI arayüzü geliştirilmiş; canlı kamera paneli, yapay zeka ısı haritası (Heatmap) alanı, gerçek zamanlı kabul/red telemetri sayaçları, seri port bağlantı yönetimi ve acil durdurma (Fail-Safe) modülleri devreye alınmıştır.
+    \item OpenCV 4.14.0 kütüphanesi, MSVC ve MinGW GCC derleyicileri arasındaki ABI uyumsuzluğunu çözen özgün \texttt{dlltool} sembol köprüsü (\texttt{libopencv\_mingw\_bridge.a}) ile projeye bağlanmış; AselsanNet harici endüstriyel USB kameradan $1280\times 720$ çözünürlükte ve $30\text{ FPS}$ hızda sıfır gecikmeli görüntü akışı elde edilmiştir.
+    \item $750\text{ mm} \times 200\text{ mm}$ ($75\text{ cm} \times 20\text{ cm}$) tahta zemin üzerinde $\%8$ eğimli, $710\text{ mm}$ ($71\text{ cm}$) uzunluğundaki akış rampasının, V-Huni'nin ($0-6.\text{ cm}$), IR sensörün ($14.\text{ cm}$), kameranın ($20.\text{ cm}$, $90\text{ mm}$ yükseklik) ve servonun ($56.\text{ cm}$) milimetrik montaj kılavuzu çıkarılmıştır.
+\end{enumerate}
+
+Dönemin kalan aşamalarında (2., 3. ve 4. Proje/Tasarım teslim süreçlerinde); milimetrik ölçülere göre sabitlenen rampa üzerinde gerçek kapsül veri setinin toplanması, YOLOv8 (\texttt{best.onnx}) modelinin eğitilerek C++ OpenCV DNN katmanına gömülmesi, sensör-kamera-servo kayış süresi senkronizasyonu ve Yeşil/Kırmızı/Sarı LED ile Buzzer sesli ikaz (Andon) sisteminin devreye alınması gerçekleştirilecektir.

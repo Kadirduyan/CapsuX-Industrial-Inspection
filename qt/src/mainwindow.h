@@ -62,6 +62,7 @@ private:
 
     int m_acceptedCount;
     int m_rejectedCount;
+    int m_emptyFrameCount;
     bool m_currentDefectState;
 };
 

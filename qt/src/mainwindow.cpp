@@ -1,5 +1,5 @@
 #include "mainwindow.h"
-#include "./ui_mainwindow.h"
+#include "ui_mainwindow.h"
 
 #include <QDateTime>
 #include <QImage>
@@ -15,13 +15,14 @@
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
     , ui(new Ui::MainWindow)
-    , cap()
+    , cap(1) // AselsanNet harici endüstriyel USB kamerayı (İndeks 1) doğrudan başlat
     , kameraTimer(new QTimer(this))
     , m_serialPort(new QSerialPort(this))
     , m_clockTimer(new QTimer(this))
     , m_sensorResetTimer(new QTimer(this))
     , m_acceptedCount(0)
     , m_rejectedCount(0)
+    , m_emptyFrameCount(0)
     , m_currentDefectState(true)
 {
     ui->setupUi(this);
@@ -29,27 +30,36 @@ MainWindow::MainWindow(QWidget *parent)
     // Kamera seçim kutusunu (ComboBox) indekslerle yapılandır
     ui->cmbCamera->blockSignals(true);
     ui->cmbCamera->clear();
-    ui->cmbCamera->addItem(QStringLiteral("Harici USB Kamera (Kamera 1)"), 1);
-    ui->cmbCamera->addItem(QStringLiteral("Dahili Kamera (Kamera 0)"), 0);
-    ui->cmbCamera->addItem(QStringLiteral("Harici Kamera 2 (Kamera 2)"), 2);
+    ui->cmbCamera->addItem(QStringLiteral("Harici USB Kamera (İndeks 1)"), 1);
+    ui->cmbCamera->addItem(QStringLiteral("Dahili Kamera (İndeks 0)"), 0);
+    ui->cmbCamera->addItem(QStringLiteral("Harici Kamera (İndeks 2)"), 2);
     ui->cmbCamera->addItem(QStringLiteral("Simülasyon Akışı"), -1);
     ui->cmbCamera->blockSignals(false);
 
+    // Kamera zamanlayıcısı (30 ms = ~33 FPS) ve ComboBox seçim sinyali
     connect(kameraTimer, &QTimer::timeout, this, &MainWindow::kameraKaresiniGuncelle);
     connect(ui->cmbCamera, &QComboBox::currentIndexChanged, this, &MainWindow::onCameraSelectionChanged);
 
-    // Öncelikle harici endüstriyel USB kamerayı (İndeks 1) açmayı dene, bulunamazsa İndeks 0'a geç
-    if (kamerayiAc(1)) {
+    // Eğer cap(1) başlangıçta açıldıysa doğrudan 30ms timer'ı başlat, açılmadıysa kamerayiAc(1) / kamerayiAc(0) dene
+    if (cap.isOpened()) {
+        ui->lblCameraHwStatus->setText(QStringLiteral("Bağlı (Harici Kamera #1)"));
+        ui->lblCameraHwStatus->setStyleSheet(QStringLiteral("color: #4ade80; font-size: 12px; font-weight: bold;"));
+        ui->lblCameraStatus->setText(QStringLiteral("● LIVE | Harici USB Kamera (#1) | 30 FPS"));
         ui->cmbCamera->blockSignals(true);
-        ui->cmbCamera->setCurrentIndex(0); // Harici USB Kamera (Kamera 1)
+        ui->cmbCamera->setCurrentIndex(0);
+        ui->cmbCamera->blockSignals(false);
+        kameraTimer->start(30);
+    } else if (kamerayiAc(1)) {
+        ui->cmbCamera->blockSignals(true);
+        ui->cmbCamera->setCurrentIndex(0);
         ui->cmbCamera->blockSignals(false);
     } else if (kamerayiAc(0)) {
         ui->cmbCamera->blockSignals(true);
-        ui->cmbCamera->setCurrentIndex(1); // Dahili Kamera (Kamera 0)
+        ui->cmbCamera->setCurrentIndex(1);
         ui->cmbCamera->blockSignals(false);
     } else {
         ui->cmbCamera->blockSignals(true);
-        ui->cmbCamera->setCurrentIndex(3); // Simülasyon Akışı
+        ui->cmbCamera->setCurrentIndex(3);
         ui->cmbCamera->blockSignals(false);
     }
 
@@ -117,6 +127,7 @@ bool MainWindow::kamerayiAc(int cameraIndex)
     if (cap.isOpened()) {
         cap.release();
     }
+    m_emptyFrameCount = 0;
 
     // Simülasyon modu seçildiyse fiziksel kamerayı kapat
     if (cameraIndex < 0) {
@@ -127,21 +138,16 @@ bool MainWindow::kamerayiAc(int cameraIndex)
         return false;
     }
 
-    // Windows'ta harici USB kameraların hızlı ve gecikmesiz açılması için önce DirectShow (CAP_DSHOW) dene
+    // Harici USB kamerayı önce DirectShow (CAP_DSHOW), açılmazsa varsayılan sürücü (CAP_ANY) ile aç
     bool opened = cap.open(cameraIndex, cv::CAP_DSHOW);
     if (!opened) {
         opened = cap.open(cameraIndex, cv::CAP_ANY);
     }
 
     if (opened && cap.isOpened()) {
-        cap.set(cv::CAP_PROP_BUFFERSIZE, 1);
-        cap.set(cv::CAP_PROP_FRAME_WIDTH, 1280);
-        cap.set(cv::CAP_PROP_FRAME_HEIGHT, 720);
-        cap.set(cv::CAP_PROP_FPS, 30);
-
         ui->lblCameraHwStatus->setText(QStringLiteral("Bağlı (Kamera #%1)").arg(cameraIndex));
         ui->lblCameraHwStatus->setStyleSheet(QStringLiteral("color: #4ade80; font-size: 12px; font-weight: bold;"));
-        ui->lblCameraStatus->setText(QStringLiteral("● LIVE | Kamera #%1 | 1280 x 720 | 30 FPS").arg(cameraIndex));
+        ui->lblCameraStatus->setText(QStringLiteral("● LIVE | Kamera #%1 | 30 FPS").arg(cameraIndex));
         kameraTimer->start(30);
         return true;
     }
@@ -171,14 +177,20 @@ void MainWindow::kameraKaresiniGuncelle()
     cv::Mat frame;
     cap >> frame;
     if (frame.empty()) {
-        // Hata toleransı (Fail-safe): Kamera bağlantısı aniden koparsa çökme, uyarı ver ve simülasyona geç
-        kameraTimer->stop();
-        cap.release();
-        ui->lblCameraHwStatus->setText(QStringLiteral("Bağlantı Koptu! (Fail-Safe)"));
-        ui->lblCameraHwStatus->setStyleSheet(QStringLiteral("color: #f87171; font-size: 12px; font-weight: bold;"));
-        renderVisionFeeds(m_currentDefectState);
+        // Kamera ilk açıldığında ısınma süresince birkaç boş kare dönebilir;
+        // yalnızca art arda 60 kare (~2 saniye) boş gelirse bağlantının koptuğuna karar ver.
+        m_emptyFrameCount++;
+        if (m_emptyFrameCount > 60) {
+            kameraTimer->stop();
+            cap.release();
+            ui->lblCameraHwStatus->setText(QStringLiteral("Bağlantı Koptu! (Fail-Safe)"));
+            ui->lblCameraHwStatus->setStyleSheet(QStringLiteral("color: #f87171; font-size: 12px; font-weight: bold;"));
+            renderVisionFeeds(m_currentDefectState);
+        }
         return;
     }
+
+    m_emptyFrameCount = 0;
 
     cv::Mat rgbFrame;
     cv::cvtColor(frame, rgbFrame, cv::COLOR_BGR2RGB);

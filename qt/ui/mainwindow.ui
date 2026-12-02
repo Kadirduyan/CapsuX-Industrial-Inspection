@@ -498,18 +498,23 @@ QSlider::handle:horizontal:hover {
             <widget class="QComboBox" name="cmbCamera">
              <property name="minimumSize">
               <size>
-               <width>140</width>
+               <width>210</width>
                <height>26</height>
               </size>
              </property>
              <item>
               <property name="text">
-               <string>USB Webcam</string>
+               <string>Harici USB Kamera (İndeks 1)</string>
               </property>
              </item>
              <item>
               <property name="text">
-               <string>Endüstriyel GigE Kamera</string>
+               <string>Dahili Kamera (İndeks 0)</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>Harici Kamera (İndeks 2)</string>
               </property>
              </item>
              <item>

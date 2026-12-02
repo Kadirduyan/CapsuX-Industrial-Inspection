@@ -1,0 +1,63 @@
+\chapter{UYGULAMA VE GERÇEKLEŞTİRİM}
+Bu bölümde CapsuX sisteminin fiziksel donanım entegrasyonu, gömülü mikrodenetleyici yazılımı, Qt6 C++ endüstriyel kontrol arayüzü, OpenCV 4.14.0 kamera entegrasyonu ve geliştirme sürecinde karşılaşılan mühendislik problemlerine geliştirilen çözümler detaylandırılmaktadır.
+
+\section{Gömülü Sistem (Arduino UNO) Donanım Kurulumu ve Yazılımı}
+Fiziksel doğrulama aşamasında Arduino Tabanlı UNO R3 (CH340) geliştirme kartı, büyük boy breadboard, ROBOPAZAR TCRT5000 kızılötesi optik sensör modülü, SG90 ($180^\circ$) servo motor, $5\text{ V } 2\text{ A}$ harici DC güç adaptörü ($5.5\times 2.1\text{ mm}$ dişi vidalı klemens ile), $5\text{ mm}$ yeşil/kırmızı LED'ler ($1/4\text{ W } 240\text{ }\Omega$ akım sınırlama dirençleri ile), pasif buzzer ($3\text{V}-7\text{V}, 12\text{ mm}$) ve AselsanNet AC1080 Full HD harici USB kamera bir araya getirilerek donanım test düzeneği kurulmuştur. Gerçekleştirilen donanım entegrasyonunun laboratuvar ortamındaki görüntüsü Şekil~\ref{fig:donanim-test}'te yer almaktadır.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.78\textwidth]{sekiller/donanim_test_ortami.png}
+    \caption{CapsuX fiziksel donanım kurulumu: Arduino UNO, TCRT5000 IR sensör, SG90 servo ve AselsanNet USB kamera}
+    \label{fig:donanim-test}
+\end{figure}
+
+Arduino UNO üzerinde çalışan gömülü yazılımda yoklama (polling) yöntemi yerine donanım kesmesi (\texttt{attachInterrupt}) tercih edilmiştir. TCRT5000 sensörünün dijital çıkışı (\texttt{D0}) \texttt{Pin 2}'ye bağlanmış ve kapsül geçişinde tetiklenen \texttt{kapsulAlgilandiISR()} fonksiyonu içerisinde \texttt{millis()} tabanlı $200\text{ ms}$ ark/gürültü sönümleme (debounce) uygulanmıştır. Böylece aynı kapsülün birden fazla kez sayılması kesin olarak engellenmiştir.
+
+\section{Qt6 C++ Endüstriyel HMI Arayüzü ve Çift Yönlü UART Protokolü}
+Masaüstü kontrol yazılımı, operatörün göz yorgunluğunu azaltan endüstriyel karanlık tema (\texttt{\#0b1320} ve \texttt{\#142034}) renk paletiyle Qt 6.12.0 üzerinde tasarlanmıştır. Geliştirilen CapsuX HMI arayüzü Şekil~\ref{fig:qt-hmi}'de gösterilmiştir.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.94\textwidth]{sekiller/qt_hmi_arayuzu.png}
+    \caption{CapsuX Qt6 C++ endüstriyel HMI arayüzü: canlı kamera akışı, AI ısı haritası, telemetri ve seri port kontrolü}
+    \label{fig:qt-hmi}
+\end{figure}
+
+Bilgisayar (Qt6 C++) ile Arduino UNO arasında kurulan çift yönlü seri haberleşme protokolündeki komut kümesi Tablo~\ref{tab:uart-protokol}'de özetlenmiştir.
+
+\begin{table}[H]
+    \centering
+    \caption{Qt6 C++ arayüzü ve Arduino UNO arasındaki çift yönlü seri haberleşme protokolü}
+    \label{tab:uart-protokol}
+    \begin{tabular}{p{3.4cm}p{3.0cm}p{7.4cm}}
+        \toprule
+        \textbf{Komut / Veri Paketi} & \textbf{İletim Yönü} & \textbf{Sistem Tepkisi ve Mekanik Aksiyon} \\
+        \midrule
+        \texttt{KAPSUL\_GELDI\textbackslash n} & Arduino $\to$ C++ & Sensör kapsülü algıladı; kamera karesi yakalanır ve incelenir. \\
+        \texttt{'G'} ($1\text{ Byte}$) & C++ $\to$ Arduino & Sağlam karar; SG90 servo $0^\circ$ paralel konumda kalır (Yeşil Kutu). \\
+        \texttt{'R'} ($1\text{ Byte}$) & C++ $\to$ Arduino & Kusurlu karar; SG90 servo $45^\circ$ döner ve kapsülü ayırır (Kırmızı Kutu). \\
+        \texttt{'E'} ($1\text{ Byte}$) & C++ $\to$ Arduino & Acil Durdurma (Fail-Safe); sistem durur ve servo güvenli açıya geçer. \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\section{OpenCV 4.14.0 Entegrasyonu ve AselsanNet Kamera Akışı}
+Görüntü işleme altyapısı için \texttt{C:/opencv} dizininde kurulu olan OpenCV 4.14.0 kütüphanesi \texttt{CMakeLists.txt} dosyasına entegre edilmiştir. \texttt{mainwindow.cpp} içerisinde harici AselsanNet USB kamerası varsayılan olarak (\texttt{cv::VideoCapture(1, cv::CAP\_DSHOW)}) açılmakta; $30\text{ ms}$ periyotlu \texttt{QTimer} her tetiklendiğinde \texttt{kameraKaresiniGuncelle()} yuvası çalıştırılmaktadır. Kameradan alınan BGR formatındaki \texttt{cv::Mat} görüntüsü \texttt{cv::cvtColor(frame, rgbFrame, cv::COLOR\_BGR2RGB)} ile RGB uzayına çevrilerek \texttt{QImage::Format\_RGB888} formatında arayüzde gerçek zamanlı gösterilmektedir.
+
+\section{Uygulamada Karşılaşılan Uyumsuzluklar ve Çözüm Yöntemleri}
+Projenin gerçekleştirimi sırasında üç önemli donanım-yazılım uyumsuzluğu tespit edilmiş ve özgün mühendislik yöntemleriyle çözülmüştür:
+
+\subsection{MSVC OpenCV DLL ile MinGW GCC 13.1.0 ABI uyumsuzluğu ve sembol köprüsü}
+Bilgisayarda kurulu olan resmi OpenCV 4.14.0 ikili dosyaları (\texttt{opencv\_world4140.dll}) Microsoft Visual C++ (MSVC \texttt{vc16}) derleyicisi ile derlenmiştir. Buna karşın Qt 6.12.0 ortamı MinGW GCC 13.1.0 derleyicisini kullanmaktadır. C++ dilinde farklı derleyiciler sınıf ve fonksiyon isimlerini farklı şifreleme (Name Mangling / ABI) kurallarıyla dışa aktardığı için (örneğin GCC \texttt{\_ZN2cv12VideoCaptureC1Ei} ararken MSVC DLL içerisinde \texttt{??0VideoCapture@cv@@QEAA@H@Z} bulunması) standart bağlama aşamasında \texttt{undefined reference} hataları oluşmuştur.
+
+\textbf{Çözüm Yöntemi:} OpenCV'yi kaynak koddan saatlerce yeniden derlemek yerine, \texttt{CMakeLists.txt} içerisinde \texttt{dlltool} aracı kullanılarak Itanium C++ ABI sembollerini doğrudan MSVC DLL ihracatlarına yönlendiren özel bir tanım dosyası (\texttt{opencv\_mingw\_bridge.def}) ve statik ithalat kütüphanesi (\texttt{libopencv\_mingw\_bridge.a}) otomatik olarak üretilmiştir. Ayrıca \texttt{CMake} \texttt{POST\_BUILD} adımı ile gerekli DLL dosyaları otomatik olarak \texttt{build/} dizinine kopyalanmıştır.
+
+\subsection{Seri port veri parçalanması (fragmentation) problemi}
+USB-UART üzerinden gelen \texttt{"KAPSUL\_GELDI\textbackslash r\textbackslash n"} mesajı, işletim sistemi tampon belleğine bazen iki parça halinde (\texttt{"KAPSUL\_"} ve \texttt{"GELDI\textbackslash r\textbackslash n"}) düşebilmektedir.
+
+\textbf{Çözüm Yöntemi:} \texttt{MainWindow} sınıfında kalıcı bir \texttt{m\_serialBuffer} tamponu tanımlanmış; gelen baytlar satır sonu karakteri (\texttt{'\textbackslash n'}) görülene kadar biriktirilerek yalnızca tam satırların işlenmesi garanti altına alınmıştır.
+
+\subsection{Endüstriyel USB kamera ısınma (warm-up) gecikmesi ve Fail-Safe toleransı}
+Harici USB kameralar ilk başlatıldığında optik sensörün otomatik pozlama (auto-exposure) ayarı nedeniyle ilk $5-15$ kare boyunca boş çerçeve döndürebilmektedir.
+
+\textbf{Çözüm Yöntemi:} İlk boş karede hatalı biçimde ``Kamera Koptu'' alarmı verilmesini önlemek amacıyla \texttt{m\_emptyFrameCount} sayacı eklenmiş; yalnızca üst üste $60$ kare ($\approx 1.8\text{ s}$) boyunca görüntü alınamadığında gerçek donanım kopması kararı verilerek Fail-Safe mekanizması devreye sokulmuştur.

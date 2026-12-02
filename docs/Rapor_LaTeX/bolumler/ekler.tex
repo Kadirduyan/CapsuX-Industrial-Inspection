@@ -1,0 +1,58 @@
+\textbf{EK A:} Arduino UNO Kesme Tabanlı Sensör ve Servo Kontrol Kodu (\texttt{CapsuX\_Arduino.ino})
+
+\begin{verbatim}
+#include <Servo.h>
+const int IR_SENSOR_PIN = 2; // Donanim kesmesi (INT0)
+const int SERVO_PIN     = 9; // SG90 PWM Pini
+Servo ayiriciServo;
+volatile bool kapsulTespitEdildi = false;
+volatile unsigned long sonTetiklemeZamani = 0;
+
+void kapsulAlgilandiISR() {
+    unsigned long suAn = millis();
+    if (suAn - sonTetiklemeZamani > 200) { // 200 ms Debounce
+        kapsulTespitEdildi = true;
+        sonTetiklemeZamani = suAn;
+    }
+}
+
+void setup() {
+    Serial.begin(9600);
+    pinMode(IR_SENSOR_PIN, INPUT_PULLUP);
+    ayiriciServo.attach(SERVO_PIN);
+    ayiriciServo.write(0); // 0 Derece: Yesil Kutu (Normal Akis)
+    attachInterrupt(digitalPinToInterrupt(IR_SENSOR_PIN), kapsulAlgilandiISR, FALLING);
+}
+
+void loop() {
+    if (kapsulTespitEdildi) {
+        kapsulTespitEdildi = false;
+        Serial.println("KAPSUL_GELDI");
+    }
+    if (Serial.available() > 0) {
+        char komut = Serial.read();
+        if (komut == 'G') { ayiriciServo.write(0); }
+        else if (komut == 'R') { ayiriciServo.write(45); delay(400); ayiriciServo.write(0); }
+        else if (komut == 'E') { ayiriciServo.write(0); }
+    }
+}
+\end{verbatim}
+
+\textbf{EK B:} Qt6 C++ ve OpenCV 4.14.0 Kamera Yakalama ve RGB Dönüşüm Kesiti (\texttt{mainwindow.cpp})
+
+\begin{verbatim}
+void MainWindow::kameraKaresiniGuncelle() {
+    if (!m_cap.isOpened()) return;
+    cv::Mat frame, rgbFrame;
+    if (!m_cap.read(frame) || frame.empty()) {
+        if (++m_emptyFrameCount > 60) triggerFailSafe("Kamera akisi kesildi!");
+        return;
+    }
+    m_emptyFrameCount = 0;
+    cv::cvtColor(frame, rgbFrame, cv::COLOR_BGR2RGB);
+    QImage qimg(rgbFrame.data, rgbFrame.cols, rgbFrame.rows,
+                static_cast<qsizetype>(rgbFrame.step.p[0]), QImage::Format_RGB888);
+    ui->lblCameraFeed->setPixmap(QPixmap::fromImage(qimg).scaled(
+        ui->lblCameraFeed->size(), Qt::KeepAspectRatio, Qt::SmoothTransformation));
+}
+\end{verbatim}

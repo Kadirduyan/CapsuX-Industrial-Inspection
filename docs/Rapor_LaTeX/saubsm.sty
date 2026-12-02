@@ -1,0 +1,620 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{saubsm}[2026/03/14 Sakarya University BSM thesis style]
+
+%---------------------------
+%ÖNSÖZ–ÖZET başlıklarının yukarı/aşağı konumu	\titlespacing*{name=\chapter,numberless}{0pt}{BURASI}{...}
+%BÖLÜM 1, 2, 3 başlıklarının yukarı/aşağı konumu	\titlespacing*{\chapter}{0pt}{BURASI}{...}
+%ÖNSÖZ/ÖZET başlığından sonra metin mesafesi \titlespacing*{name=\chapter,numberless}{0pt}{...}{BURASI}
+% BÖLÜM başlığından sonra metin mesafesi	\titlespacing*{\chapter}{0pt}{...}{BURASI}
+% Paragraf → alt başlık mesafesi	\titlespacing*{\section}{0pt}{BURASI}{...} ve \subsection
+% Alt başlık → metin mesafesi	\titlespacing*{\section}{0pt}{...}{BURASI} ve \subsection
+% Paragraf → paragraf mesafesi	\setlength{\parskip}{BURASI}
+% Devam sayfalarında metnin üstten başlaması	\setlength{\headsep}{BURASI}
+% Genel üst kenar boşluğu	top=3cm
+%---------------------------
+
+\RequirePackage[a4paper,top=3cm,bottom=2.5cm,left=3.25cm,right=3.25cm]{geometry}
+\RequirePackage[T1]{fontenc}
+\RequirePackage[utf8]{inputenc}
+\RequirePackage[english,turkish]{babel}
+\RequirePackage{newtxtext}
+\RequirePackage{newtxmath}
+
+\RequirePackage{setspace}
+\setstretch{1.43}  % Word şablonundaki 12 punto / 1.5 satır aralığına daha yakın değer
+\RequirePackage{indentfirst}
+\setlength{\parindent}{0cm}
+\setlength{\parskip}{8pt} % Word şablonundaki paragraf arası boşluk yapısına daha yakın
+
+% Otomatik kelime bölmeyi büyük ölçüde engelle
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+\doublehyphendemerits=100000
+\finalhyphendemerits=100000
+% Satır sonu taşmalarını yumuşat
+\tolerance=2000
+\emergencystretch=2em
+
+
+\RequirePackage{graphicx}
+\RequirePackage{array}
+\RequirePackage{booktabs}
+\RequirePackage{longtable}
+\RequirePackage{tabularx}
+\RequirePackage{multirow}
+\RequirePackage{float}
+\RequirePackage{caption}
+\RequirePackage{subcaption}
+\RequirePackage{amsmath,mathtools}
+\RequirePackage{enumitem}
+\RequirePackage{tocloft}
+\RequirePackage{titlesec}
+\RequirePackage{fancyhdr}
+\RequirePackage{etoolbox}
+\RequirePackage{chngcntr}
+
+\RequirePackage[hidelinks]{hyperref}
+% Sayfa numarası ve metin gövdesi ayrımı:
+% headheight + headsep toplamı eski düzende 10pt idi bu toplam korunur.
+% Sayfa numarasını yukarı almak için headsep ile oynamayacağız.
+\setlength{\headheight}{15pt}
+\setlength{\headsep}{15pt}
+% Sayfa numarasını metin gövdesini oynatmadan yukarı taşır.
+% [0pt][0pt] verilmezse fancyhdr içinde görsel etki bazen kaybolur.
+\newcommand{\SAUpagenumber}{\raisebox{13pt}[0pt][0pt]{\thepage}}
+
+
+
+
+\RequirePackage[autostyle=false]{csquotes}
+\DeclareQuoteStyle{turkish}{``}{''}{`}{'}
+\setquotestyle{turkish}
+
+\RequirePackage[
+backend=bibtex,
+style=ieee,
+sorting=none,
+giveninits=true,
+isbn=false,
+url=false,
+doi=true
+]{biblatex}
+
+\DeclareFieldFormat{doi}{DOI\addcolon\space\url{https://doi.org/#1}}
+
+% Kaynakça Türkçe belge diline uygun kısaltmalar
+\DefineBibliographyStrings{turkish}{%
+	and = {ve},
+	andothers = {vd\adddot},
+	in = {içinde},
+	page = {s\adddot},
+	pages = {ss\adddot},
+	volume = {c\adddot},
+	number = {no\adddot},
+}
+
+
+% Figure and table numbering by chapter
+\counterwithin{figure}{chapter}
+\counterwithin{table}{chapter}
+\counterwithin{equation}{chapter}
+
+% Captions
+% Şekil ve tablo açıklamaları: 9 punto
+\DeclareCaptionFont{captionnine}{\fontsize{9}{11}\selectfont}
+\captionsetup{
+	font=captionnine,
+	labelfont=normalfont,
+	labelsep=space
+}
+
+\captionsetup[figure]{position=bottom,justification=centering,singlelinecheck=true}
+\captionsetup[table]{position=top,justification=centering,singlelinecheck=true}
+\DeclareCaptionLabelFormat{trfigure}{Şekil #2.}
+\DeclareCaptionLabelFormat{trtable}{Tablo #2.}
+\captionsetup[figure]{labelformat=trfigure}
+\captionsetup[table]{labelformat=trtable}
+
+% TOC spacing
+\setlength{\cftbeforechapskip}{0.7\baselineskip}
+\setlength{\cftbeforesecskip}{0.15\baselineskip}
+\renewcommand{\cftchapfont}{\bfseries}
+\renewcommand{\cftchappagefont}{\bfseries}
+
+% Header and footer
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[R]{\SAUpagenumber}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0pt}
+
+\fancypagestyle{plain}{%
+	\fancyhf{}
+	\fancyhead[R]{\SAUpagenumber}
+	\renewcommand{\headrulewidth}{0pt}
+	\renewcommand{\footrulewidth}{0pt}
+}
+
+% Numaralı ana bölüm başlıklarının başladığı sayfalarda sayfa numarası görünmez.
+% ÖNSÖZ, İÇİNDEKİLER, SİMGELER, ŞEKİLLER, TABLOLAR ve ÖZET gibi
+% numarasız ön bölüm sayfaları ise plain stilini kullanmaya devam eder.
+\fancypagestyle{chapterstart}{%
+	\fancyhf{}
+	\renewcommand{\headrulewidth}{0pt}
+	\renewcommand{\footrulewidth}{0pt}
+}
+
+% Şekiller ve tablolar listesinde başlık öneki
+\renewcommand{\cftfigpresnum}{Şekil\ }
+\renewcommand{\cftfigaftersnum}{.\ }
+\setlength{\cftfigindent}{0pt}
+
+\renewcommand{\cfttabpresnum}{Tablo\ }
+\renewcommand{\cfttabaftersnum}{.\ }
+\setlength{\cfttabindent}{0pt}
+
+\newlength{\myfignum}
+\settowidth{\myfignum}{Şekil 9.99.\ }
+\setlength{\cftfignumwidth}{\myfignum}
+\addtolength{\cftfignumwidth}{0.1cm}
+
+\newlength{\mytabnum}
+\settowidth{\mytabnum}{Tablo 9.99.\ }
+\setlength{\cfttabnumwidth}{\mytabnum}
+\addtolength{\cfttabnumwidth}{0.1cm}
+
+% Chapter/section formatting
+% Ana bölüm başlıkları (BÖLÜM 1, BÖLÜM 2, ...): Word şablonunda ön sayfa
+% başlıklarına göre biraz daha aşağıdan başladığı için ayrı ayarlanır.
+\titleformat{\chapter}[block]
+{\thispagestyle{chapterstart}\normalfont\bfseries\fontsize{14}{16}\selectfont}
+{BÖLÜM \thechapter.}
+{0.5em}
+{\MakeUppercase}
+\titlespacing*{\chapter}{0pt}{-0.2\baselineskip}{2.0\baselineskip}
+
+% Numarasız ön bölüm başlıkları (ÖNSÖZ, İÇİNDEKİLER, SİMGELER, ŞEKİLLER,
+% TABLOLAR, ÖZET): ana bölüm başlıklarından bağımsız ayarlanır.
+\titleformat{name=\chapter,numberless}[block]
+{\normalfont\bfseries\fontsize{14}{16}\selectfont}
+{}
+{0pt}
+{\MakeUppercase}
+\titlespacing*{name=\chapter,numberless}{0pt}{-1.0\baselineskip}{2.2\baselineskip}
+
+\titleformat{\section}
+  {\normalfont\bfseries\fontsize{12}{14}\selectfont}
+  {\thesection.}
+  {0.5em}
+  {}
+\titlespacing*{\section}{0pt}{0.7\baselineskip}{0.6\baselineskip}
+
+\titleformat{\subsection}
+  {\normalfont\bfseries\fontsize{12}{14}\selectfont}
+  {\thesubsection.}
+  {0.5em}
+  {}
+\titlespacing*{\subsection}{0pt}{0.7\baselineskip}{0.6\baselineskip}
+
+% Equation numbers bold and right aligned naturally via amsmath
+\makeatletter
+\renewcommand\tagform@[1]{\maketag@@@{\textbf{(#1)}}}
+\makeatother
+
+% User macros
+\newcommand{\tezTuru}{tasarim}
+
+\newcommand{\tezbasligi}{TEZ BAŞLIĞI BURAYA YAZILACAK}
+\newcommand{\tezbasligiiki}{}
+\newcommand{\tezbasligiuc}{}
+
+\newcommand{\ogrenciano}{Öğrenci No}
+\newcommand{\ogrenciaadsoyad}{Adı SOYADI}
+\newcommand{\ogrencibno}{}
+\newcommand{\ogrencibadsoyad}{}
+\newcommand{\ogrencicno}{}
+\newcommand{\ogrencicadsoyad}{}
+
+\newcommand{\anabilimdali}{BİLGİSAYAR MÜHENDİSLİĞİ}
+
+\newcommand{\danisman}{Unvan Ad SOYAD}
+
+\newcommand{\donem}{2025--2026 Bahar Dönemi}
+
+% Kapak sayfaları için punto ayarları
+\newcommand{\coverUniFont}{\fontsize{12}{14}\selectfont}
+\newcommand{\coverFacultyFont}{\fontsize{14}{16}\selectfont}
+\newcommand{\coverCourseFont}{\fontsize{15}{18}\selectfont}
+\newcommand{\coverTitleOuterFont}{\fontsize{16}{19}\selectfont}
+\newcommand{\coverTitleApprovalFont}{\fontsize{17}{20}\selectfont}
+\newcommand{\coverInfoFont}{\fontsize{13}{16}\selectfont}
+\newcommand{\coverNormalFont}{\fontsize{12}{14}\selectfont}
+
+% Kapak üst bilgisi: global \parskip değerinin T.C. / üniversite / fakülte
+% satırları arasına fazladan boşluk koymasını engeller.
+\newcommand{\coverHeader}{%
+	{%
+		\setlength{\parskip}{0pt}%
+		\bfseries
+		\begin{tabular}{@{}c@{}}
+			{\coverUniFont T.C.}\\[-8pt]
+			{\coverUniFont SAKARYA ÜNİVERSİTESİ}\\[-6pt]
+			{\coverFacultyFont BİLGİSAYAR VE BİLİŞİM BİLİMLERİ FAKÜLTESİ}
+		\end{tabular}\par
+	}%
+}
+
+
+
+\newcommand{\juriA}{.................................}
+\newcommand{\juriB}{.................................}
+\newcommand{\juriC}{.................................}
+
+\newcommand{\studentblock}{%
+	\ogrenciano -- \ogrenciaadsoyad \par
+	\ifdefempty{\ogrencibno}{\vphantom{\ogrenciano -- \ogrenciaadsoyad}\par}{\ogrencibno\ --\ \ogrencibadsoyad\par}%
+	\ifdefempty{\ogrencicno}{\vphantom{\ogrenciano -- \ogrenciaadsoyad}\par}{\ogrencicno\ --\ \ogrencicadsoyad\par}%
+}
+
+\newcommand{\titleblock}{%
+	{%
+		\setlength{\parskip}{0pt}%
+		\renewcommand{\arraystretch}{0.75}%
+		\begin{tabular}{@{}c@{}}
+			{\bfseries\MakeUppercase{\tezbasligi}}\\[-2pt]
+			\ifstrempty{\tezbasligiiki}{\vphantom{A}}{{\bfseries\MakeUppercase{\tezbasligiiki}}}\\[-2pt]
+			\ifstrempty{\tezbasligiuc}{\vphantom{A}}{{\bfseries\MakeUppercase{\tezbasligiuc}}}
+		\end{tabular}\par
+	}%
+}
+
+\newcommand{\makeoutercover}{%
+	\hypersetup{pageanchor=false}%
+\thispagestyle{empty}
+\begin{center}
+	\bfseries
+	\coverHeader
+	\vspace{4.2cm}
+
+
+{\coverCourseFont
+	\ifdefstring{\tezTuru}{bitirme}
+	{BSM 498 BİTİRME ÇALIŞMASI}
+	{BSM 401 BİLGİSAYAR MÜHENDİSLİĞİ TASARIMI}%
+	\par}
+\vspace{4.5cm}
+
+{\coverTitleOuterFont \titleblock}
+\vspace{0.5cm}
+
+{\coverInfoFont \studentblock}
+\vspace{-0.2cm}
+
+{\coverInfoFont
+	{%
+		\setlength{\parskip}{0pt}%
+		\renewcommand{\arraystretch}{0.75}%
+		\begin{tabular}{@{}p{3.0cm}@{\hspace{0.15cm}}c@{\hspace{0.15cm}}l@{}}
+			Bölüm & : & \anabilimdali \\[-3pt]
+			\ifdefstring{\tezTuru}{bitirme}
+			{Tez Danışmanı & : & \danisman}
+			{Danışman & : & \danisman}%
+		\end{tabular}\par
+	}%
+}
+\vspace{4.7cm}
+
+{\coverInfoFont \donem\par}
+\end{center}
+\clearpage}
+
+	
+\newcommand{\makeapprovalpage}{%
+	\ifdefstring{\tezTuru}{bitirme}{%
+		\begingroup
+		\clearpage
+		\thispagestyle{empty}
+		\begin{center}
+			\bfseries
+		    \vspace*{0.3cm}
+			\coverHeader
+			\vspace{4.6cm}
+			
+			{\coverTitleApprovalFont \titleblock}
+			\vspace{3.5cm}
+			
+			{\coverCourseFont BSM 498 - BİTİRME ÇALIŞMASI\par}
+			\vspace{0.4cm}
+			
+			{\coverInfoFont \studentblock}
+			\vspace{0.7cm}
+			
+			{\coverInfoFont
+				\begin{tabular}{@{}p{2.0cm}c l@{}}
+					Bölüm & : & \anabilimdali
+				\end{tabular}
+			}
+			\vspace{1.3cm}
+		\end{center}
+		
+		{%
+			\setlength{\parskip}{0pt}%
+			\coverNormalFont\bfseries
+			\begin{minipage}{\textwidth}
+				\setstretch{1.0}%
+				Bu tez .... / .... / ...... tarihinde aşağıdaki jüri tarafından oybirliği / oyçokluğu ile kabul edilmiştir.
+			\end{minipage}%
+		}
+		\vspace{0.5cm}
+		
+		{\bfseries
+			\begin{center}
+				\begin{tabular}{>{\centering\arraybackslash}p{4cm}>{\centering\arraybackslash}p{4cm}>{\centering\arraybackslash}p{4cm}}
+					\juriA & \juriB & \juriC \\
+					Jüri Başkanı & Üye & Üye
+				\end{tabular}
+			\end{center}
+		}
+		\clearpage
+		\hypersetup{pageanchor=true}%
+		\endgroup
+	}{\relax}%
+}
+
+\newcommand{\onsoz}[1]{%
+\chapter*{ÖNSÖZ}
+\addcontentsline{toc}{chapter}{ÖNSÖZ}
+#1
+\clearpage}
+
+\makeatletter
+
+% İçindekilerde ÖZET'ten sonra ve numaralı BÖLÜM grupları arasında boşluk
+\providecommand{\SAUtocgroupskip}{}
+\renewcommand{\SAUtocgroupskip}{%
+	\par\vskip 0.85\baselineskip\relax
+}
+
+\pretocmd{\@chapter}{%
+	\addtocontents{toc}{\protect\SAUtocgroupskip}%
+}{}{}
+
+
+\newcommand{\makeicerindekiler}{%
+	\chapter*{İÇİNDEKİLER}
+	\addcontentsline{toc}{chapter}{İÇİNDEKİLER}
+	{%
+		\setstretch{1.4}%
+		\setlength{\parskip}{0pt}%
+		
+		% İçindekiler satır aralıkları sıkı olsun
+		\setlength{\cftbeforechapskip}{0pt}%
+		\setlength{\cftbeforesecskip}{0pt}%
+		\setlength{\cftbeforesubsecskip}{0pt}%
+		
+		% İçindekiler nokta sıklığı
+		% Değer küçüldükçe noktalar sıklaşır
+		\renewcommand{\cftdotsep}{0.6}
+		
+		\renewcommand{\cftchapdotsep}{0.6}
+		\renewcommand{\cftsecdotsep}{0.6}
+		\renewcommand{\cftsubsecdotsep}{0.6}
+		
+		\renewcommand{\cftchapleader}{\cftdotfill{\cftchapdotsep}}
+		\renewcommand{\cftsecleader}{\cftdotfill{\cftsecdotsep}}
+		\renewcommand{\cftsubsecleader}{\cftdotfill{\cftsubsecdotsep}}
+		
+		% Chapter düzeyi TOC satırları çok kalın görünmesin
+		\renewcommand{\cftchapfont}{\normalfont}%
+		\renewcommand{\cftchappagefont}{\normalfont}%
+		% İçindekilerde chapter numarası BÖLÜM 1. şeklinde görünsün
+		\renewcommand{\cftchappresnum}{BÖLÜM~}%
+		\renewcommand{\cftchapaftersnum}{.}%
+		\setlength{\cftchapnumwidth}{2.1cm}%
+		
+		\@starttoc{toc}%
+	}
+	\clearpage
+}
+
+\newcommand{\makesekillerlistesi}{%
+	\chapter*{ŞEKİLLER LİSTESİ}
+	\addcontentsline{toc}{chapter}{ŞEKİLLER LİSTESİ}
+	{%
+		\setstretch{1.0}%
+		\setlength{\parskip}{0pt}%
+		%\setlength{\cfttabindent}{0pt}
+		\@starttoc{lof}%
+	}
+	\clearpage
+}
+
+\newcommand{\maketablolarlistesi}{%
+	\chapter*{TABLOLAR LİSTESİ}
+	\addcontentsline{toc}{chapter}{TABLOLAR LİSTESİ}
+	{%
+		\setstretch{1.0}%
+		\setlength{\parskip}{0pt}%
+		%\setlength{\cfttabindent}{0pt}
+		\@starttoc{lot}%
+	}
+	\clearpage
+}
+
+\makeatother
+
+\newcommand{\kisaltmalarbasligi}{%
+\chapter*{SİMGELER VE KISALTMALAR LİSTESİ}
+\addcontentsline{toc}{chapter}{SİMGELER VE KISALTMALAR LİSTESİ}}
+
+% Özet sayfası: bitirme.tex değiştirilmeden tek satır aralığı
+% Özet grubu \clearpage ile değil, bir sonraki \chapter / \chapter* ile kapanır.
+\makeatletter
+\let\SAU@originalchapter\chapter
+\newcommand{\SAU@closeozetandchapter}{%
+	\par
+	\endgroup
+	\SAU@originalchapter
+}
+\providecommand{\ozetbasligi}{}
+\renewcommand{\ozetbasligi}{%
+	\SAU@originalchapter*{ÖZET}%
+	\addcontentsline{toc}{chapter}{ÖZET}%
+	\begingroup
+	\setstretch{1.0}%
+	\setlength{\parskip}{8pt}%
+	\renewcommand{\chapter}{\SAU@closeozetandchapter}%
+}
+\makeatother
+
+
+\newcommand{\kaynaklarbasligi}{%
+\addtocontents{toc}{\protect\SAUtocgroupskip}
+\chapter*{KAYNAKLAR}
+\addcontentsline{toc}{chapter}{KAYNAKLAR}
+\printbibliography[heading=none]}
+
+\newcommand{\eklerbasligi}{%
+\chapter*{EKLER}
+\addcontentsline{toc}{chapter}{EKLER}}
+
+\newcommand{\ozgecmisbasligi}{%
+\chapter*{ÖZGEÇMİŞ}
+\addcontentsline{toc}{chapter}{ÖZGEÇMİŞ}}
+
+% Keywords line helper
+\newcommand{\anahtarkelimeler}[1]{\noindent\textbf{Anahtar kelimeler:} #1\par\vspace{\baselineskip}}
+
+% Abbreviation list helper
+\newenvironment{simgekisaltmalar}{%
+\begin{longtable}{@{}p{3cm}p{0.5cm}p{10.5cm}@{}}}{\end{longtable}}
+
+\newcommand{\degerlendirmeformubasligi}{%
+	\vspace*{-\baselineskip}
+	{\parskip=0pt\parindent=0pt
+		\centering
+		\bfseries
+		\fontsize{14}{16}\selectfont
+		\ifdefstring{\tezTuru}{bitirme}
+		{BSM 498 BİTİRME ÇALIŞMASI}
+		{BSM 401 BİLGİSAYAR MÜHENDİSLİĞİ TASARIMI}\par
+		DEĞERLENDİRME VE SÖZLÜ SINAV TUTANAĞI\par
+	}%
+	\addcontentsline{toc}{chapter}{DEĞERLENDİRME VE SÖZLÜ SINAV TUTANAĞI}%
+}
+
+\newcommand{\degerlendirmeogrenciler}{%
+	\ifdefempty{\ogrencibno}{
+		\ifdefempty{\ogrencicno}{
+			\ogrenciano\ -- \ogrenciaadsoyad \\%
+		}
+		{
+			\\
+			\ogrenciano\ -- \ogrenciaadsoyad \\%
+			\ifdefempty{\ogrencicno}{}{\ogrencicno\ -- \ogrencicadsoyad}%
+		}
+	}
+	{
+		\\
+		\ogrenciano\ -- \ogrenciaadsoyad \\%
+		\ifdefempty{\ogrencibno}{}{\ogrencibno\ -- \ogrencibadsoyad\\}%
+		\ifdefempty{\ogrencicno}{}{\ogrencicno\ -- \ogrencicadsoyad}%
+	}
+}
+
+\newcommand{\makedegerlendirmetutanagi}{%
+	\begingroup
+		\setstretch{0.8}%
+		\fontsize{9.5}{12}\selectfont
+	
+		\degerlendirmeformubasligi
+		
+		\noindent\textbf{\\KONU:} \tezbasligi \\ \tezbasligiiki \\ \tezbasligiuc
+		
+		%\vspace{\baselineskip}
+		\noindent\textbf{ÖĞRENCİLER (Öğrenci No -- Ad SOYAD):} \degerlendirmeogrenciler
+		
+		%\vspace{\baselineskip}
+		{%
+			\renewcommand{\arraystretch}{1.2}
+			\begin{longtable}{|p{9.7cm}|p{1.3cm}|p{1.2cm}|p{0.5cm}|}
+				\hline
+				\textbf{Değerlendirme Konusu} & \textbf{İstenenler} & \textbf{Not Aralığı} & \textbf{Not} \\
+				\hline
+				\endfirsthead
+				
+				\hline
+				\textbf{Değerlendirme Konusu} & \textbf{İstenenler} & \textbf{Not Aralığı} & \textbf{Not} \\
+				\hline
+				\endhead
+				
+			    \multicolumn{4}{|l|}{\textbf{Yazılı Çalışma}} \\
+				\hline
+				Çalışma kılavuza uygun olarak hazırlanmış mı? & x & 0--5 &  \\
+				\hline
+				
+				\multicolumn{4}{|l|}{\textbf{Teknik Yönden}}\\
+				\hline
+				Problemin tanımı yapılmış mı?  & x & 0--5 &  \\
+				\hline
+				Geliştirilecek yazılımın/donanımın mimarisini içeren blok şeması (yazılımlar için veri akış şeması (DFD) da olabilir) çizilerek açıklanmış mı? & &  &  \\
+				\hline
+				Blok şemadaki birimler arasındaki bilgi akışına ait model/gösterim var mı? & &  &  \\
+				\hline
+				Yazılımın gereksinim listesi oluşturulmuş mu? & &  &  \\
+				\hline
+				Kullanılan/kullanılması düşünülen araçlar/teknolojiler anlatılmış mı? & &  &  \\
+				\hline
+				Donanımların programlanması/konfigürasyonu için yazılım gereksinimleri belirtilmiş mi? & &  &  \\
+				\hline
+				UML ile modelleme yapılmış mı? & &  &  \\
+				\hline
+				Veritabanları kullanılmış ise kavramsal model çıkarılmış mı? (Varlık ilişki modeli, NoSQL kavramsal modelleri vb.) & &  &  \\
+				\hline
+				Projeye yönelik iş-zaman çizelgesi çıkarılarak maliyet analizi yapılmış mı? & &  &  \\
+				\hline
+				Donanım bileşenlerinin maliyet analizi (prototip-adetli seri üretim vb.) çıkarılmış mı? &  &  &  \\
+				\hline
+				Donanım için gerekli enerji analizi (minimum-uyku-aktif-maksimum) yapılmış mı? &  &  &  \\
+				\hline
+				Grup çalışmalarında grup üyelerinin görev tanımları verilmiş mi (iş-zaman çizelgesinde belirtilebilir)? &  &  &  \\
+				\hline
+				Sürüm denetim sistemi (Version Control System; Git, Subversion vs.) kullanılmış mı? & &  &  \\
+				\hline
+				Sistemin genel testi için uygulanan metotlar ve iyileştirme süreçlerinin dökümü verilmiş mi? &  &  &  \\
+				\hline
+				Yazılımın sızma testi yapılmış mı? & &  &  \\
+				\hline
+				Performans testi yapılmış mı? & &  &  \\
+				\hline
+				Tasarımın uygulamasında ortaya çıkan uyumsuzluklar ve aksaklıklar belirtilerek çözüm yöntemleri tartışılmış mı? &  &  &  \\
+				\hline
+				Yapılan işlerin zorluk derecesi? & x & 0--25 &  \\
+				\hline
+				\multicolumn{4}{|l|}{\textbf{Sözlü Sınav}} \\
+				\hline
+				Yapılan sunum başarılı mı? & x & 0--5 &  \\
+				\hline
+				Soruları yanıtlama yetkinliği? & x & 0--20 &  \\
+				\hline
+				
+				\multicolumn{4}{|l|}{\textbf{Devam Durumu}} \\
+				\hline
+				Öğrenci dönem içerisindeki raporlarını düzenli olarak hazırladı mı? & x & 0--5 &  \\
+				\hline
+				
+				\multicolumn{4}{|l|}{\textbf{Diğer Maddeler}}  \\
+				\hline
+				&  &  &  \\
+				\hline
+				&  &  &  \\
+				\hline
+				\multicolumn{3}{|l|}{\textbf{Toplam}} & \\
+				\hline
+			\end{longtable}
+		}
+		\noindent\textbf{DANIŞMAN (JÜRİ ADINA):} \danisman
+		\\
+		\noindent\textbf{DANIŞMAN İMZASI:} \rule{6cm}{0.4pt}
+	\endgroup
+}

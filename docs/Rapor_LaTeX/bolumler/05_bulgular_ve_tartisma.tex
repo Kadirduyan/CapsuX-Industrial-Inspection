@@ -1,0 +1,102 @@
+\chapter{BULGULAR, MALİYET, ENERJİ VE PERFORMANS ANALİZİ}
+Bu bölümde CapsuX sisteminin donanım-yazılım entegrasyon test sonuçları, tepki süresi ve kare hızı performans ölçümleri, donanım bileşenlerinin çalışma modlarına göre enerji/güç analizi, gerçek satın alma faturalarına dayalı tekil prototip ve seri üretim maliyet tablosu ile proje iş-zaman çizelgesi sunulmaktadır.
+
+\section{Sistem Test Metotları ve Performans Test Sonuçları}
+Sistemin genel doğrulaması için birim testleri (Unit Test), donanım-yazılım bütünleştirme testleri (Integration Test) ve hata toleransı (Fail-Safe) stres testleri uygulanmıştır. Gerçekleştirilen performans ölçümlerinin sonuçları Tablo~\ref{tab:performans-test}'te verilmiştir.
+
+\begin{table}[H]
+    \centering
+    \caption{CapsuX donanım ve yazılım alt sistemlerinin performans test sonuçları}
+    \label{tab:performans-test}
+    \begin{tabular}{p{4.3cm}p{3.0cm}p{3.1cm}p{3.2cm}}
+        \toprule
+        \textbf{Test Edilen Parametre} & \textbf{Hedef Değer} & \textbf{Ölçülen Değer} & \textbf{Durum / Başarım} \\
+        \midrule
+        IR Sensör Kesme Tepki Süresi & $< 1\text{ ms}$ & $\approx 12\text{ }\mu\text{s}$ (\texttt{FALLING}) & Başarılı (Tam Zamanlı) \\
+        Gürültü Sönümleme (Debounce) & $200\text{ ms}$ & $200\text{ ms}$ (Çift sayım $\%0$) & Başarılı (Kararlı) \\
+        UART Komut İletim Gecikmesi & $< 20\text{ ms}$ & $\approx 14.5\text{ ms}$ ($9600\text{ Baud}$) & Başarılı \\
+        AselsanNet AC1080 Kamera Akışı & $30\text{ FPS}$ ($720\text{p}$) & $30.0\text{ FPS}$ ($30\text{ ms}$ periyot) & Başarılı (Sıfır Gecikme) \\
+        Kare Dönüşüm Süresi (\texttt{BGR2RGB}) & $< 5\text{ ms}$ & $1.4\text{ ms}$ (\texttt{QImage} sıfır kopya) & Başarılı \\
+        SG90 Servo $0^\circ \to 45^\circ$ Dönüş & $< 120\text{ ms}$ & $\approx 90\text{ ms}$ ($5.0\text{ V}$ DC) & Başarılı \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\section{Donanım İçin Gerekli Enerji ve Güç Analizi}
+Gömülü alt sistemin ($V_{CC} = 5.0\text{ V}$ DC, $2\text{ A}$ harici adaptör ve vidalı klemens beslemesi altında) dört farklı çalışma modundaki (\textbf{Minimum / Uyku}, \textbf{Boşta Bekleme / Idle}, \textbf{Aktif Denetim} ve \textbf{Maksimum Tepe Yük / Peak}) akım ve güç tüketimi Denklem~(5.1) uyarınca analiz edilmiştir:
+
+\begin{equation}
+P_{\text{toplam}} = V_{CC} \times \sum_{i=1}^{N} I_i, \qquad E_{\text{saatlik}} = P_{\text{aktif}} \times t \quad (\text{Wh})
+\end{equation}
+
+Gömülü donanım bileşenlerinin çalışma rejimlerine göre akım ($\text{mA}$) ve güç ($\text{W}$) analiz tablosu Tablo~\ref{tab:enerji-analizi}'de detaylandırılmıştır.
+
+\begin{table}[H]
+    \centering
+    \caption{Donanım bileşenlerinin çalışma modlarına göre akım ve enerji tüketim analizi ($5\text{ V}$ DC)}
+    \label{tab:enerji-analizi}
+    \begin{tabular}{p{4.1cm}cccc}
+        \toprule
+        \textbf{Donanım Bileşeni} & \textbf{Uyku (Min)} & \textbf{Bekleme (Idle)} & \textbf{Aktif Çalışma} & \textbf{Maksimum (Tepe)} \\
+        \midrule
+        Arduino UNO R3 (CH340) & $15\text{ mA}$ & $42\text{ mA}$ & $50\text{ mA}$ & $65\text{ mA}$ \\
+        TCRT5000 IR Optik Sensör & $5\text{ mA}$ & $18\text{ mA}$ & $22\text{ mA}$ & $25\text{ mA}$ \\
+        SG90 Servo Motor ($180^\circ$) & $8\text{ mA}$ & $10\text{ mA}$ & $140\text{ mA}$ & $360\text{ mA}$ (Kalkış) \\
+        5mm LED'ler + Pasif Buzzer & $0\text{ mA}$ & $12\text{ mA}$ & $35\text{ mA}$ & $60\text{ mA}$ \\
+        \midrule
+        \textbf{Toplam Akım ($I_{\text{top}}$)} & \textbf{$28\text{ mA}$} & \textbf{$82\text{ mA}$} & \textbf{$247\text{ mA}$} & \textbf{$510\text{ mA}$} \\
+        \textbf{Toplam Güç ($P_{\text{top}}$ @ $5\text{ V}$)} & \textbf{$0.14\text{ W}$} & \textbf{$0.41\text{ W}$} & \textbf{$1.24\text{ W}$} & \textbf{$2.55\text{ W}$} \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Tablo~\ref{tab:enerji-analizi}'de görüldüğü üzere sistemin maksimum tepe akımı $510\text{ mA}$ ($2.55\text{ W}$) seviyesindedir. Sistemde kullanılan $5\text{ V } 2\text{ A}$ ($2000\text{ mA} / 10\text{ W}$) DC adaptör ve $2.1\text{ mm}$ dişi vidalı klemens beslemesi, SG90 servo motorun ani kalkış (stall/peak) akımlarında dahi mikrodenetleyici üzerinde gerilim düşümü (brown-out reset) yaşanmasını tamamen engellemektedir.
+
+\section{Donanım Bileşenlerinin Maliyet Analizi (Prototip ve Seri Üretim)}
+Proje kapsamında temin edilen tüm elektronik ve optik bileşenlerin gerçek tedarik faturalarına (Robotistan ve Trendyol) dayalı **1'er adetlik (tek sistem) prototip birim maliyetleri** ile $100+$ adetlik seri üretim senaryosundaki birim maliyetleri Tablo~\ref{tab:maliyet-analizi}'de ayrıntılı olarak çıkarılmıştır. Yedekli olarak $2$ adet satın alınan bileşenlerin (TCRT5000 sensör, SG90 servo motor, pasif buzzer ve DC vidalı klemens) tabloda tekil ($1$ adet) birim fiyatları esas alınmıştır.
+
+\begin{table}[H]
+    \centering
+    \caption{CapsuX donanım bileşenlerinin gerçek fatura verilerine göre tekil prototip ve seri üretim maliyet analizi}
+    \label{tab:maliyet-analizi}
+    \begin{tabular}{p{6.2cm}ccc}
+        \toprule
+        \textbf{Bileşen / Malzeme Adı (Marka - Model)} & \textbf{Miktar} & \textbf{Prototip (1 Adet)} & \textbf{Seri Üretim ($100+$)} \\
+        \midrule
+        AselsanNet AC1080 Full HD Siyah USB Webcam & 1 Adet & $899,00\text{ TL}$ & $620,00\text{ TL}$ \\
+        Arduino Tabanlı UNO R3 Geliştirme Kartı (CH340) & 1 Adet & $237,29\text{ TL}$ & $140,00\text{ TL}$ \\
+        5V 2A DC Adaptör ($5.5\times 2.1\text{ mm}$, $1\text{ m}$ Kablo) & 1 Adet & $142,13\text{ TL}$ & $85,00\text{ TL}$ \\
+        SG90 Servo Motor -- $180^\circ$ (Robotistan) & 1 Adet & $81,91\text{ TL}$ & $48,00\text{ TL}$ \\
+        Büyük Boy Breadboard (Robotistan) & 1 Adet & $61,91\text{ TL}$ & $32,00\text{ TL}$ \\
+        40 Pin Ayrılabilen Dişi-Erkek M-F Jumper ($300\text{ mm}$) & 1 Set & $59,62\text{ TL}$ & $25,00\text{ TL}$ \\
+        40 Pin Ayrılabilen Erkek-Erkek M-M Jumper ($200\text{ mm}$) & 1 Set & $57,82\text{ TL}$ & $24,00\text{ TL}$ \\
+        TCRT5000 Kızılötesi Optik Sensör Modülü (Robopazar) & 1 Adet & $34,44\text{ TL}$ & $18,00\text{ TL}$ \\
+        DC Güç Fişi -- $2.1\text{ mm}$ Dişi Vidalı Klemens & 1 Adet & $10,24\text{ TL}$ & $5,00\text{ TL}$ \\
+        Pasif Buzzer ($3\text{V}-7\text{V}$, $12\text{ mm}$) & 1 Adet & $7,83\text{ TL}$ & $4,00\text{ TL}$ \\
+        5mm Yeşil LED + 5mm Kırmızı LED + $1/4\text{ W } 240\text{ }\Omega$ Direnç & Paket/Set & $45,77\text{ TL}$ & $8,00\text{ TL}$ \\
+        \midrule
+        \textbf{TOPLAM ELEKTRONİK \& OPTİK DONANIM} & -- & \textbf{$1.637,96\text{ TL}$} & \textbf{$1.009,00\text{ TL}$} \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\section{Proje İş-Zaman Çizelgesi ve Görev Planlaması}
+BSM 401 Bilgisayar Mühendisliği Tasarımı dönemi boyunca yürütülen iş paketleri ve teslim takvimi Tablo~\ref{tab:is-zaman}'de gösterilmiştir.
+
+\begin{table}[H]
+    \centering
+    \caption{CapsuX projesi dönem içi iş-zaman çizelgesi ve tamamlanma durumu}
+    \label{tab:is-zaman}
+    \begin{tabular}{p{0.8cm}p{5.8cm}p{3.4cm}p{3.6cm}}
+        \toprule
+        \textbf{Faz} & \textbf{İş Paketi / Görev Tanımı (Kadir DUYAN)} & \textbf{Tarih Aralığı} & \textbf{Durum} \\
+        \midrule
+        \textbf{İP-1} & Literatür taraması, donanım tedariki ve Arduino kesme yazılımı & $01\text{ Eki} - 18\text{ Eki } 2026$ & Tamamlandı ($\%100$) \\
+        \textbf{İP-2} & Qt6 C++ HMI arayüzü, OpenCV 4.14.0 ve AC1080 kamera entegrasyonu & $19\text{ Eki} - 26\text{ Eki } 2026$ & Tamamlandı ($\%100$) \\
+        \textbf{İP-3} & Milimetrik ($710\text{ mm}$) rampa tasarımı ve 1. Tasarım Raporu teslimi & $27\text{ Eki} - 03\text{ Kas } 2026$ & Tamamlandı ($\%100$) \\
+        \textbf{İP-4} & Sabitlenen kameradan kapsül veri seti çekimi ve YOLOv8 eğitimi & $04\text{ Kas} - 20\text{ Kas } 2026$ & Planlandı (2. Rapor) \\
+        \textbf{İP-5} & \texttt{best.onnx} modelinin C++ OpenCV DNN entegrasyonu ve kalibrasyon & $21\text{ Kas} - 03\text{ Ara } 2026$ & Planlandı (3. Rapor) \\
+        \textbf{İP-6} & LED ve Buzzer Andon ikaz sistemi, genel testler ve Final Raporu & $04\text{ Ara} - 20\text{ Ara } 2026$ & Planlandı (4. Rapor) \\
+        \bottomrule
+    \end{tabular}
+\end{table}

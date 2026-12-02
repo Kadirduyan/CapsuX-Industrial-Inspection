@@ -1,7 +1,12 @@
 # Build and IDE directories
 build/
+qt/build/
+**/build/
 .qtcreator/
+qt/.qtcreator/
+**/.qtcreator/
 CMakeLists.txt.user*
+**/CMakeLists.txt.user*
 *.user
 *.autosave
 .DS_Store

@@ -3,6 +3,7 @@ cmake_minimum_required(VERSION 3.16)
 project(CapsuX VERSION 0.1 LANGUAGES CXX)
 
 set(CMAKE_AUTOUIC ON)
+set(CMAKE_AUTOUIC_SEARCH_PATHS "${CMAKE_CURRENT_SOURCE_DIR}/ui")
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
@@ -21,13 +22,13 @@ include_directories(${OpenCV_INCLUDE_DIRS})
 find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Widgets SerialPort LinguistTools)
 find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Widgets SerialPort LinguistTools)
 
-set(TS_FILES CapsuX_tr_TR.ts)
+set(TS_FILES translations/CapsuX_tr_TR.ts)
 
 set(PROJECT_SOURCES
-        main.cpp
-        mainwindow.cpp
-        mainwindow.h
-        mainwindow.ui
+        src/main.cpp
+        src/mainwindow.cpp
+        src/mainwindow.h
+        ui/mainwindow.ui
         ${TS_FILES}
 )
 
@@ -92,6 +93,10 @@ EXPORTS
             "$<TARGET_FILE_DIR:CapsuX>/opencv_videoio_ffmpeg4140_64.dll"
     )
 endif()
+
+target_include_directories(CapsuX PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+)
 
 target_link_libraries(CapsuX PRIVATE
     Qt${QT_VERSION_MAJOR}::Widgets
