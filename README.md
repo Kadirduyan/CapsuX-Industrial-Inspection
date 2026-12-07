@@ -26,6 +26,14 @@ Proje, modern **Edge AI / Bilgisayarlı Görü** teknikleri ile **gömülü dona
 - **Endüstriyel HMI (Human-Machine Interface):** Operatörlerin saha şartlarında göz yorgunluğu yaşamadan sistemi izleyebilmesi için koyu lacivert/siyah (`#0b1320` / `#142034`) endüstriyel QSS tasarım diline sahip **Qt6 C++** masaüstü kontrol paneli geliştirilmiştir.
 - **Kapalı Çevrim (Closed-Loop) Donanım Senkronizasyonu:** Yazılım katmanında alınan kalite kontrol kararları (`KABUL` / `RED`), seri haberleşme protokolü üzerinden gerçek zamanlı olarak mikrodenetleyiciye iletilir ve servo tabanlı mekanik ayırıcıyı (diverter) harekete geçirir.
 
+### Fiziksel Prototip: Kapsül Rampası ve Ayırma Bandı
+
+Kapsüller yerçekimiyle beslenen eğimli kanalda ilerler: girişteki **TCRT5000 optik sensör** kapsülü algılar, kanalın üstündeki **USB kamera** görüntüyü alır, kanal sonundaki **SG90 servo ayırıcı** kapsülü sağlam / hatalı hattına yönlendirir.
+
+| Yandan görünüm | Üstten görünüm |
+| :---: | :---: |
+| <img src="docs/images/capsux_rampa_yan.jpg" alt="CapsuX kapsül rampası yandan görünüm" width="480"> | <img src="docs/images/capsux_rampa_ust.jpg" alt="CapsuX kapsül rampası üstten görünüm" width="300"> |
+
 ---
 
 ## 2. Sistem Mimarisi ve Haberleşme Protokolü
