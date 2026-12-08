@@ -8,13 +8,13 @@
 
 ## ✅ 1. YAPILANLAR (Tamamlanan Mühendislik Adımları)
 
-### Aşama 1: Gömülü Sistem ve Donanım Otomasyonu (`Arduino_Firmware`)
+### Aşama 1: Gömülü Sistem ve Donanım Otomasyonu (`arduino/Arduino_Firmware`)
 - [x] **TCRT5000 Kızılötesi Sensör Donanım Kesmesi (Hardware Interrupt):** Sensör dijital çıkışı `Pin 2` (`INT0`) üzerine bağlanarak `FALLING` (düşen kenar) kesmesiyle kapsül geçişlerinin sıfır gecikmeyle yakalanması sağlandı (`KAPSUL_GELDI` sinyali).
 - [x] **SG90 Servo Ayırma Mekanizması:** `Pin 9` PWM hattı üzerinden sağlam kapsüllerde `0°` referans konumu, hatalı kapsüllerde `45°` ayırma açısına yönlendirme (`350 ms` tepki süresi) ve otomatik geri dönüş mantığı kodlandı.
 - [x] **Çift Yönlü Seri Haberleşme Protokolü (9600 Baud, 8N1):** PC'den gelen `'S'` (Başlat), `'E'` (Acil Durdurma), `'C'` (Kalibrasyon), `'G'` (Kabul/Green), `'R'` (Red/45°) komutlarını işleyen ve durum geri bildirimlerini (`KABUL`, `RED`, `KAPSUL_GELDI`) döndüren gömülü yazılım tamamlandı.
 
-### Aşama 2: Endüstriyel Kontrol Paneli Arayüzü (`Qt6 C++ & QSS`)
-- [x] **Dark Modern Industrial (QSS) Tasarım:** `1280x720` (tam ekran uyumlu) koyu lacivert/siyah (`#0b1320` arka plan, `#142034` paneller, `#1e3250` çerçeveler) endüstriyel operatör arayüzü (`mainwindow.ui`) oluşturuldu.
+### Aşama 2: Endüstriyel Kontrol Paneli Arayüzü (`qt/src` & `qt/ui`)
+- [x] **Dark Modern Industrial (QSS) Tasarım:** `1280x720` (tam ekran uyumlu) koyu lacivert/siyah (`#0b1320` arka plan, `#142034` paneller, `#1e3250` çerçeveler) endüstriyel operatör arayüzü (`qt/ui/mainwindow.ui`) oluşturuldu.
 - [x] **Üst Bilgi Barı (Header):** Sistem aktiflik durumu göstergesi ve `QTimer` ile her saniye güncellenen canlı Tarih/Saat modülü eklendi.
 - [x] **Gerçek Zamanlı Üretim Sayaçları:** Kabul Edilen, Reddedilen ve `((Reddedilen / Toplam) * 100)` formülüyle otomatik hesaplanan **Anlık Hata Oranı (%)** bilgi kartları entegre edildi.
 - [x] **Donanım ve Haberleşme Durumu Paneli:** `QSerialPortInfo` ile aktif COM portlarını listeleme, Yenile/Bağlan/Bağlantıyı Kes kontrolleri ve Arduino, Motor, Çıkarım Hızı, Sensör, Kamera durum göstergeleri eklendi.

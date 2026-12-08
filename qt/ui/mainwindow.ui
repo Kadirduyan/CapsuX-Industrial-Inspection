@@ -1193,22 +1193,22 @@ QSlider::handle:horizontal:hover {
               <item>
                <widget class="QLabel" name="lblSubTitleCamera">
                 <property name="text">
-                 <string>Kamera Ayarları</string>
+                 <string>Kamera ve Veri Seti Çekimi (Dataset)</string>
                 </property>
                </widget>
               </item>
               <item>
                <layout class="QGridLayout" name="cameraSlidersGridLayout">
                 <property name="horizontalSpacing">
-                 <number>10</number>
+                 <number>8</number>
                 </property>
                 <property name="verticalSpacing">
-                 <number>8</number>
+                 <number>5</number>
                 </property>
                 <item row="0" column="0">
                  <widget class="QLabel" name="lblBrightnessTitle">
                   <property name="styleSheet">
-                   <string notr="true">color: #94a3b8; font-size: 12px;</string>
+                   <string notr="true">color: #94a3b8; font-size: 11px;</string>
                   </property>
                   <property name="text">
                    <string>Parlaklık:</string>
@@ -1235,12 +1235,12 @@ QSlider::handle:horizontal:hover {
                  <widget class="QLabel" name="lblBrightnessValue">
                   <property name="minimumSize">
                    <size>
-                    <width>32</width>
+                    <width>40</width>
                     <height>0</height>
                    </size>
                   </property>
                   <property name="styleSheet">
-                   <string notr="true">color: #38bdf8; font-size: 12px; font-weight: bold;</string>
+                   <string notr="true">color: #38bdf8; font-size: 11px; font-weight: bold;</string>
                   </property>
                   <property name="text">
                    <string>50</string>
@@ -1253,7 +1253,7 @@ QSlider::handle:horizontal:hover {
                 <item row="1" column="0">
                  <widget class="QLabel" name="lblExposureTitle">
                   <property name="styleSheet">
-                   <string notr="true">color: #94a3b8; font-size: 12px;</string>
+                   <string notr="true">color: #94a3b8; font-size: 11px;</string>
                   </property>
                   <property name="text">
                    <string>Pozlama:</string>
@@ -1280,18 +1280,115 @@ QSlider::handle:horizontal:hover {
                  <widget class="QLabel" name="lblExposureValue">
                   <property name="minimumSize">
                    <size>
-                    <width>32</width>
+                    <width>40</width>
                     <height>0</height>
                    </size>
                   </property>
                   <property name="styleSheet">
-                   <string notr="true">color: #38bdf8; font-size: 12px; font-weight: bold;</string>
+                   <string notr="true">color: #38bdf8; font-size: 11px; font-weight: bold;</string>
                   </property>
                   <property name="text">
                    <string>-6</string>
                   </property>
                   <property name="alignment">
                    <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
+                  </property>
+                 </widget>
+                </item>
+                <item row="2" column="0">
+                 <widget class="QLabel" name="lblCaptureDelayTitle">
+                  <property name="styleSheet">
+                   <string notr="true">color: #fbbf24; font-size: 11px; font-weight: bold;</string>
+                  </property>
+                  <property name="text">
+                   <string>Tetik Gecikme:</string>
+                  </property>
+                 </widget>
+                </item>
+                <item row="2" column="1">
+                 <widget class="QSlider" name="sliderCaptureDelay">
+                  <property name="minimum">
+                   <number>0</number>
+                  </property>
+                  <property name="maximum">
+                   <number>600</number>
+                  </property>
+                  <property name="singleStep">
+                   <number>10</number>
+                  </property>
+                  <property name="value">
+                   <number>140</number>
+                  </property>
+                  <property name="orientation">
+                   <enum>Qt::Orientation::Horizontal</enum>
+                  </property>
+                 </widget>
+                </item>
+                <item row="2" column="2">
+                 <widget class="QLabel" name="lblCaptureDelayValue">
+                  <property name="minimumSize">
+                   <size>
+                    <width>46</width>
+                    <height>0</height>
+                   </size>
+                  </property>
+                  <property name="styleSheet">
+                   <string notr="true">color: #fbbf24; font-size: 11px; font-weight: bold;</string>
+                  </property>
+                  <property name="text">
+                   <string>140 ms</string>
+                  </property>
+                  <property name="alignment">
+                   <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
+                  </property>
+                 </widget>
+                </item>
+               </layout>
+              </item>
+              <item>
+               <widget class="QComboBox" name="cmbAutoCaptureTarget">
+                <property name="minimumSize">
+                 <size>
+                  <width>0</width>
+                  <height>26</height>
+                 </size>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <layout class="QHBoxLayout" name="datasetCaptureButtonsLayout">
+                <property name="spacing">
+                 <number>8</number>
+                </property>
+                <item>
+                 <widget class="QPushButton" name="btnCaptureGood">
+                  <property name="minimumSize">
+                   <size>
+                    <width>0</width>
+                    <height>30</height>
+                   </size>
+                  </property>
+                  <property name="styleSheet">
+                   <string notr="true">background-color: #15803d; border: 1px solid #22c55e; color: #ffffff; font-weight: bold; border-radius: 5px;</string>
+                  </property>
+                  <property name="text">
+                   <string>📸 Sağlam Çek [S] (0)</string>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="QPushButton" name="btnCaptureDefect">
+                  <property name="minimumSize">
+                   <size>
+                    <width>0</width>
+                    <height>30</height>
+                   </size>
+                  </property>
+                  <property name="styleSheet">
+                   <string notr="true">background-color: #b91c1c; border: 1px solid #ef4444; color: #ffffff; font-weight: bold; border-radius: 5px;</string>
+                  </property>
+                  <property name="text">
+                   <string>📸 Hatalı Çek [H] (0)</string>
                   </property>
                  </widget>
                 </item>
@@ -1322,20 +1419,72 @@ QSlider::handle:horizontal:hover {
               <item>
                <widget class="QLabel" name="lblSubTitleCalibration">
                 <property name="text">
-                 <string>Kalibrasyon ve Manuel Test</string>
+                 <string>Kalibrasyon ve Servo Açı Testi</string>
                 </property>
                </widget>
+              </item>
+              <item>
+               <layout class="QHBoxLayout" name="servoAngleRowLayout">
+                <property name="spacing">
+                 <number>8</number>
+                </property>
+                <item>
+                 <widget class="QLabel" name="lblServoAngleTitle">
+                  <property name="styleSheet">
+                   <string notr="true">color: #94a3b8; font-size: 12px;</string>
+                  </property>
+                  <property name="text">
+                   <string>Canlı Açı (0°-180°):</string>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="QSlider" name="sliderServoAngle">
+                  <property name="minimum">
+                   <number>0</number>
+                  </property>
+                  <property name="maximum">
+                   <number>180</number>
+                  </property>
+                  <property name="value">
+                   <number>90</number>
+                  </property>
+                  <property name="orientation">
+                   <enum>Qt::Orientation::Horizontal</enum>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="QLabel" name="lblServoAngleValue">
+                  <property name="minimumSize">
+                   <size>
+                    <width>38</width>
+                    <height>0</height>
+                   </size>
+                  </property>
+                  <property name="styleSheet">
+                   <string notr="true">color: #fbbf24; font-size: 12px; font-weight: bold;</string>
+                  </property>
+                  <property name="text">
+                   <string>90°</string>
+                  </property>
+                  <property name="alignment">
+                   <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
+                  </property>
+                 </widget>
+                </item>
+               </layout>
               </item>
               <item>
                <widget class="QPushButton" name="btnCalibrate">
                 <property name="minimumSize">
                  <size>
                   <width>0</width>
-                  <height>32</height>
+                  <height>30</height>
                  </size>
                 </property>
                 <property name="text">
-                 <string>⊕ Kalibre Et</string>
+                 <string>⊕ Kalibre Et (Açık Konum)</string>
                 </property>
                </widget>
               </item>
@@ -1349,11 +1498,11 @@ QSlider::handle:horizontal:hover {
                   <property name="minimumSize">
                    <size>
                     <width>0</width>
-                    <height>32</height>
+                    <height>30</height>
                    </size>
                   </property>
                   <property name="text">
-                   <string>Kabul Test (GREEN)</string>
+                   <string>Kabul Test (Açık)</string>
                   </property>
                  </widget>
                 </item>
@@ -1362,11 +1511,11 @@ QSlider::handle:horizontal:hover {
                   <property name="minimumSize">
                    <size>
                     <width>0</width>
-                    <height>32</height>
+                    <height>30</height>
                    </size>
                   </property>
                   <property name="text">
-                   <string>Red Test (RED - 45°)</string>
+                   <string>Red Test (Bariyer İndir)</string>
                   </property>
                  </widget>
                 </item>

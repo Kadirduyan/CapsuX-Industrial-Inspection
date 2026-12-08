@@ -19,17 +19,20 @@ endif()
 find_package(OpenCV REQUIRED)
 include_directories(${OpenCV_INCLUDE_DIRS})
 
-find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Widgets SerialPort LinguistTools)
-find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Widgets SerialPort LinguistTools)
+find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Widgets SerialPort)
+find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Widgets SerialPort)
 
-set(TS_FILES translations/CapsuX_tr_TR.ts)
+# ONNX Runtime (yapay zeka modeli için). Yalnızca başlık dosyaları gerekir:
+# onnxruntime.dll çalışma anında QLibrary ile yüklenir, bu yüzden MSVC .lib dosyasına bağlanmaz.
+set(ONNXRUNTIME_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/onnxruntime-win-x64-1.20.1")
 
 set(PROJECT_SOURCES
         src/main.cpp
         src/mainwindow.cpp
         src/mainwindow.h
+        src/yolodetector.cpp
+        src/yolodetector.h
         ui/mainwindow.ui
-        ${TS_FILES}
 )
 
 if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
@@ -37,8 +40,6 @@ if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
         MANUAL_FINALIZATION
         ${PROJECT_SOURCES}
     )
-
-    qt_create_translation(QM_FILES ${CMAKE_SOURCE_DIR} ${TS_FILES})
 else()
     if(ANDROID)
         add_library(CapsuX SHARED
@@ -49,8 +50,6 @@ else()
             ${PROJECT_SOURCES}
         )
     endif()
-
-    qt5_create_translation(QM_FILES ${CMAKE_SOURCE_DIR} ${TS_FILES})
 endif()
 
 # MinGW derleyicisi ile C:/opencv (vc16) DLL sembol köprüsü
@@ -94,9 +93,46 @@ EXPORTS
     )
 endif()
 
+# Windows'ta CapsuX.exe doğrudan çift tıklanarak açılabilsin diye Qt DLL'lerini otomatik kopyala
+if(WIN32)
+    find_program(WINDEPLOYQT_EXECUTABLE windeployqt HINTS "${Qt6_DIR}/../../../bin" "C:/Qt/6.12.0/mingw_64/bin")
+    if(WINDEPLOYQT_EXECUTABLE)
+        get_filename_component(MINGW_BIN_DIR "${CMAKE_CXX_COMPILER}" DIRECTORY)
+        get_filename_component(QT_BIN_DIR "${WINDEPLOYQT_EXECUTABLE}" DIRECTORY)
+        add_custom_command(TARGET CapsuX POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E env "PATH=${QT_BIN_DIR}\;${MINGW_BIN_DIR}\;$ENV{PATH}"
+                "${WINDEPLOYQT_EXECUTABLE}" --compiler-runtime --no-translations "$<TARGET_FILE:CapsuX>"
+            COMMENT "Qt calisma zamani DLL'leri kopyalaniyor..."
+        )
+    endif()
+endif()
+
 target_include_directories(CapsuX PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${ONNXRUNTIME_DIR}/include"
 )
+
+# onnxruntime.dll ve eğitilmiş modeli (ai/best.onnx) CapsuX.exe'nin yanına kopyala
+add_custom_command(TARGET CapsuX POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${ONNXRUNTIME_DIR}/lib/onnxruntime.dll"
+        "$<TARGET_FILE_DIR:CapsuX>/onnxruntime.dll"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${ONNXRUNTIME_DIR}/lib/onnxruntime_providers_shared.dll"
+        "$<TARGET_FILE_DIR:CapsuX>/onnxruntime_providers_shared.dll"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_CURRENT_SOURCE_DIR}/../ai/best.onnx"
+        "$<TARGET_FILE_DIR:CapsuX>/best.onnx"
+)
+
+# Model testi: veri setindeki fotoğrafları modelden geçirip doğruluk ve süre ölçen konsol aracı
+find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Gui)
+add_executable(capsux_ai_test src/ai_test_main.cpp src/yolodetector.cpp src/yolodetector.h)
+target_include_directories(capsux_ai_test PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${ONNXRUNTIME_DIR}/include"
+)
+target_link_libraries(capsux_ai_test PRIVATE Qt${QT_VERSION_MAJOR}::Gui)
 
 target_link_libraries(CapsuX PRIVATE
     Qt${QT_VERSION_MAJOR}::Widgets

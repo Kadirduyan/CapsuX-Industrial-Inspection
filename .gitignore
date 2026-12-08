@@ -9,5 +9,11 @@ CMakeLists.txt.user*
 **/CMakeLists.txt.user*
 *.user
 *.autosave
+dataset/
 .DS_Store
 Thumbs.db
+
+# Indirilen arsivler ve tekrar eden buyuk dosyalar
+third_party/_indirme/
+ai/*.zip
+ai/egitim_sonuclari/capsux/weights/best.onnx

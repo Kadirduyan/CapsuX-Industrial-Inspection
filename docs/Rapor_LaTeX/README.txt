@@ -1,16 +1,13 @@
-# SAÜ BSM LaTeX Şablonu
+# SAÜ BSM 401 Mühendislik Tasarımı LaTeX Raporu
 
-Bu sürümde tez/proje şablonu tek bir 'bitirme.tex' dosyasından derlenmektedir. Fakat içerik yönetimi için bölümler ayrı dosyalara ayrılmıştır.
+Bu klasör, BSM 401 Bilgisayar Mühendisliği Tasarımı dersi raporu için LaTeX kaynak kodlarını içerir.
 
-## Klasör yapısı
-- bitirme.tex: Derlenecek ana dosya
-- saubsm.sty: Stil dosyası
-- kaynaklar.bib: Kaynakça dosyası
-- bolumler/: Bölüm dosyalarının bulunduğu klasör
-- sekiller/: Görsellerin bulunduğu klasör
+## Klasör Yapısı
+- `tasarim.tex`: Derlenecek ana LaTeX dosyası
+- `saubsm.sty`: SAÜ BSM resmi rapor stil paketi
+- `kaynaklar.bib`: IEEE formatında kaynakça veritabanı
+- `bolumler/`: Rapor bölümlerinin (`.tex`) bulunduğu klasör
+- `sekiller/`: Yüksek çözünürlüklü şekil ve diyagramların (`.png`) bulunduğu klasör
 
 ## Derleme
-Her zaman yalnızca `bitirme.tex` dosyasını derleyin.
-
-## Not
-İçindekiler, şekiller listesi, tablolar listesi, kaynakça ve sayfa numaraları ana dosya üzerinden otomatik olarak yönetilmektedir.
+Overleaf veya yerel LaTeX ortamında yalnızca `tasarim.tex` dosyasını derleyin. Derlenmiş güncel PDF çıktısı bir üst klasörde (`docs/CapsuX_BSM401_Muhendislik_Tasarimi_Raporu.pdf`) yer almaktadır.

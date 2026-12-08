@@ -1,0 +1,7 @@
+# CapsuX kapsul veri seti (otomatik etiketlendi: kirmizi kapsul kutusu, sinif klasorden)
+path: /content/capsux_yolo
+train: images/train
+val: images/val
+names:
+  0: saglam
+  1: hatali
