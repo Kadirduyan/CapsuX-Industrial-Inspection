@@ -35,6 +35,14 @@
 13. [Sınırlamalar ve Gelecek Çalışmalar](#13-sınırlamalar-ve-gelecek-çalışmalar)
 14. [Geliştirici](#14-geliştirici)
 
+### Fiziksel Prototip: Kapsül Rampası ve Ayırma Bandı
+
+Kapsüller yerçekimiyle beslenen eğimli kanalda ilerler: girişteki **TCRT5000 optik sensör** kapsülü algılar, kanalın üstündeki **USB kamera** görüntüyü alır, kanal sonundaki **SG90 servo ayırıcı** kapsülü sağlam / hatalı hattına yönlendirir.
+
+| Yandan görünüm | Üstten görünüm |
+| :---: | :---: |
+| <img src="docs/images/capsux_rampa_yan.jpg" alt="CapsuX kapsül rampası yandan görünüm" width="480"> | <img src="docs/images/capsux_rampa_ust.jpg" alt="CapsuX kapsül rampası üstten görünüm" width="300"> |
+
 ---
 
 ## 1. Proje Özeti
