@@ -93,13 +93,9 @@ Tüm süreç operatörün izlediği koyu temalı endüstriyel bir **Qt6 C++ kont
 
 Rampa karton, mukavva ve siyah PVC şeritten el yapımıdır. Kapsül girişte V şeklindeki huniden geçerek kanala oturur; kanalın ortasındaki karton köprünün üstüne kamera, kanal sonuna servo kol yerleştirilmiştir.
 
-| Üstten görünüm (güncel) | Yandan görünüm (güncel) |
+| Üstten görünüm | Yandan görünüm |
 | :---: | :---: |
 | <img src="docs/images/sistem_ust_gorunum.webp" alt="CapsuX üstten görünüm: sensör, kamera köprüsü, servo ve breadboard" width="420"> | <img src="docs/images/sistem_yan_gorunum.webp" alt="CapsuX yandan görünüm: eğimli rampa, kamera köprüsü ve servo" width="420"> |
-
-| İlk prototip — yandan | İlk prototip — üstten |
-| :---: | :---: |
-| <img src="docs/images/capsux_rampa_yan.jpg" alt="CapsuX kapsül rampası yandan görünüm" width="420"> | <img src="docs/images/capsux_rampa_ust.jpg" alt="CapsuX kapsül rampası üstten görünüm" width="300"> |
 
 **Rampa üzerindeki yerleşim (yukarıdan aşağıya akış yönünde):**
 
@@ -116,7 +112,7 @@ Montaj adımlarının fotoğraflı anlatımı: [`docs/LEGO_Rampa_Kilavuzu/`](doc
 ## 4. Operatör Arayüzü (Qt6 HMI)
 
 <div align="center">
-<img src="docs/images/hmi_yapay_zeka_karar.webp" alt="CapsuX operatör arayüzü: canlı kamera, yapay zeka analizi ve üretim sayaçları" width="900">
+<img src="docs/images/hmi_yapay_zeka_karar.png" alt="CapsuX operatör arayüzü: canlı kamera, yapay zeka analizi ve üretim sayaçları" width="900">
 
 *Gerçek çalışma anından ekran görüntüsü: model kapsülü %85,5 güvenle "sağlam" buldu, tetikten +636 ms sonra `G` komutu gönderildi.*
 </div>
