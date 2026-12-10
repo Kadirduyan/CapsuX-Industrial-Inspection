@@ -1,58 +1,121 @@
-\textbf{EK A:} Arduino UNO Kesme Tabanlı Sensör ve Servo Kontrol Kodu (\texttt{CapsuX\_Arduino.ino})
+\textbf{EK A:} Arduino UNO gömülü yazılımı\\ (\path{arduino/Arduino_Firmware/Arduino_Firmware.ino})
 
+{\footnotesize
 \begin{verbatim}
 #include <Servo.h>
-const int IR_SENSOR_PIN = 2; // Donanim kesmesi (INT0)
-const int SERVO_PIN     = 9; // SG90 PWM Pini
-Servo ayiriciServo;
-volatile bool kapsulTespitEdildi = false;
-volatile unsigned long sonTetiklemeZamani = 0;
 
-void kapsulAlgilandiISR() {
-    unsigned long suAn = millis();
-    if (suAn - sonTetiklemeZamani > 200) { // 200 ms Debounce
-        kapsulTespitEdildi = true;
-        sonTetiklemeZamani = suAn;
-    }
+const int sensorPin  = 2;   // TCRT5000 D0 pini (INT0)
+const int servoPin   = 9;   // SG90 sinyal pini
+const int ACIK_ACI   = 90;  // Saglam: kol yukarida, kapsul duz gecer
+const int KAPALI_ACI = 0;   // Hatali: kol iner, kapsul kirmizi kutuya
+
+volatile bool kapsulAlgilandiBayrak = false;
+volatile unsigned long sonTetikMs = 0;
+const unsigned long TETIK_KILIT_MS = 600;  // cift tetik kilidi
+bool sistemAktif = true;
+Servo ayiriciMotor;
+String gelenSatir = "";
+
+void komutIsle(String satir) {
+  satir.trim();
+  if (satir.length() == 0) return;
+  if (satir.startsWith("A:")) {            // canli aci testi
+    int aci = constrain(satir.substring(2).toInt(), 0, 180);
+    ayiriciMotor.write(aci);
+    Serial.print("DURUM: SERVO_ACI=");
+    Serial.println(aci);
+    return;
+  }
+  char cmd = satir.charAt(0);
+  if (cmd == 'S') { sistemAktif = true;  ayiriciMotor.write(ACIK_ACI);
+                    Serial.println("DURUM: SISTEM_AKTIF"); }
+  else if (cmd == 'E') { sistemAktif = false; ayiriciMotor.write(ACIK_ACI);
+                    Serial.println("DURUM: ACIL_DURDURULDU"); }
+  else if (cmd == 'C') { ayiriciMotor.write(ACIK_ACI);
+                    Serial.println("DURUM: KALIBRE_EDILDI"); }
+  else if (cmd == 'G') { ayiriciMotor.write(ACIK_ACI);
+                    Serial.println("KABUL"); }
+  else if (cmd == 'R') { ayiriciMotor.write(KAPALI_ACI);
+                    delay(650);
+                    ayiriciMotor.write(ACIK_ACI);
+                    Serial.println("RED"); }
 }
 
 void setup() {
-    Serial.begin(9600);
-    pinMode(IR_SENSOR_PIN, INPUT_PULLUP);
-    ayiriciServo.attach(SERVO_PIN);
-    ayiriciServo.write(0); // 0 Derece: Yesil Kutu (Normal Akis)
-    attachInterrupt(digitalPinToInterrupt(IR_SENSOR_PIN), kapsulAlgilandiISR, FALLING);
+  Serial.begin(9600);
+  pinMode(sensorPin, INPUT);
+  ayiriciMotor.attach(servoPin);
+  ayiriciMotor.write(ACIK_ACI);
+  attachInterrupt(digitalPinToInterrupt(sensorPin), kapsulGordu, FALLING);
+  Serial.println("SISTEM_BASLATILDI");
 }
 
 void loop() {
-    if (kapsulTespitEdildi) {
-        kapsulTespitEdildi = false;
-        Serial.println("KAPSUL_GELDI");
+  while (Serial.available() > 0) {         // satir tamponlu komut okuma
+    char c = (char)Serial.read();
+    if (c == '\n' || c == '\r') {
+      if (gelenSatir.length() > 0) { komutIsle(gelenSatir); gelenSatir = ""; }
+    } else if (gelenSatir.length() < 32) {
+      gelenSatir += c;
     }
-    if (Serial.available() > 0) {
-        char komut = Serial.read();
-        if (komut == 'G') { ayiriciServo.write(0); }
-        else if (komut == 'R') { ayiriciServo.write(45); delay(400); ayiriciServo.write(0); }
-        else if (komut == 'E') { ayiriciServo.write(0); }
-    }
+  }
+  if (kapsulAlgilandiBayrak) {
+    if (sistemAktif) Serial.println("KAPSUL_GELDI");
+    kapsulAlgilandiBayrak = false;
+  }
+}
+
+void kapsulGordu() {                       // ISR: yalnizca bayrak kurar
+  unsigned long simdi = millis();
+  if (simdi - sonTetikMs >= TETIK_KILIT_MS) {
+    sonTetikMs = simdi;
+    kapsulAlgilandiBayrak = true;
+  }
 }
 \end{verbatim}
+}
 
-\textbf{EK B:} Qt6 C++ ve OpenCV 4.14.0 Kamera Yakalama ve RGB Dönüşüm Kesiti (\texttt{mainwindow.cpp})
+\clearpage
+\textbf{EK B:} YOLOv8n çıkarımı -- ön işleme ve son işleme kesiti\\ (\path{qt/src/yolodetector.cpp})
 
+{\footnotesize
 \begin{verbatim}
-void MainWindow::kameraKaresiniGuncelle() {
-    if (!m_cap.isOpened()) return;
-    cv::Mat frame, rgbFrame;
-    if (!m_cap.read(frame) || frame.empty()) {
-        if (++m_emptyFrameCount > 60) triggerFailSafe("Kamera akisi kesildi!");
-        return;
-    }
-    m_emptyFrameCount = 0;
-    cv::cvtColor(frame, rgbFrame, cv::COLOR_BGR2RGB);
-    QImage qimg(rgbFrame.data, rgbFrame.cols, rgbFrame.rows,
-                static_cast<qsizetype>(rgbFrame.step.p[0]), QImage::Format_RGB888);
-    ui->lblCameraFeed->setPixmap(QPixmap::fromImage(qimg).scaled(
-        ui->lblCameraFeed->size(), Qt::KeepAspectRatio, Qt::SmoothTransformation));
-}
+// 1) Letterbox: orani koruyarak 640x640'a sigdir, kenarlari gri (114) doldur
+const double scale = qMin(double(m_inputW) / srcW, double(m_inputH) / srcH);
+const int newW = qRound(srcW * scale), newH = qRound(srcH * scale);
+const int padX = (m_inputW - newW) / 2, padY = (m_inputH - newH) / 2;
+
+// 2) NCHW float [0,1] tensor (R, G, B duzlemleri)
+std::vector<float> input(plane * 3, 114.0f / 255.0f);
+...
+// 3) Modeli calistir (ONNX Runtime C API)
+m_api->Run(m_session, nullptr, inputNames, &inputTensor, 1,
+           outputNames, 1, &outputTensor);
+
+// 4) Cikti [1, 6, 8400]: cx, cy, w, h + 2 sinif skoru
+for (int64_t n = 0; n < boxes; ++n)
+    for (int64_t c = 4; c < channels; ++c)
+        if (at(c, n) > bestScore) {
+            bestScore = at(c, n); bestBox = n; bestClass = int(c - 4);
+        }
+// Kutu, letterbox oncesi goruntu koordinatlarina geri donusturulur
+const double cx = (at(0, bestBox) - padX) / scale;
+const double cy = (at(1, bestBox) - padY) / scale;
 \end{verbatim}
+}
+
+\textbf{EK C:} Güvenli karar kuralı (\texttt{qt/src/mainwindow.cpp}, \texttt{finishBurstCapture()})
+
+{\footnotesize
+\begin{verbatim}
+// Karar, servo beklemesin diye kayit/arayuz islerinden ONCE gonderilir.
+aiResult = decideWithAi(chosen);
+// Yalnizca guveni %80 ve ustu "saglam" GECER; hatali, emin olunamayan
+// veya kapsul bulunamayan her durumda guvenlik icin reddedilir.
+aiAccept = aiResult.ok && aiResult.found
+        && aiResult.classId == 0 && aiResult.confidence >= 0.80f;
+sendSerialCommand(aiAccept ? QStringLiteral("G") : QStringLiteral("R"));
+\end{verbatim}
+}
+
+\textbf{EK D:} Kaynak kodlar, eğitim not defteri, etiketli veri seti ve eğitim çıktıları proje deposunda yer almaktadır: \url{https://github.com/Kadirduyan/CapsuX-Industrial-Inspection}

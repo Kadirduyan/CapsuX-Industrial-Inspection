@@ -1,6 +1,12 @@
 \documentclass[12pt,a4paper,oneside]{report}
 \usepackage{saubsm}
 \addbibresource{kaynaklar.bib}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,babel}
+% Türkçe babel'in "=" kısayolu \includegraphics[width=...] ve TikZ ile çakışır
+\AtBeginDocument{\shorthandoff{=}}
+\usepackage{array}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 
 %--------------------------
 % Tez / Tasarım bilgileri

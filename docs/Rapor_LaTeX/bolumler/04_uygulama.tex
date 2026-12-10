@@ -1,63 +1,146 @@
 \chapter{UYGULAMA VE GERÇEKLEŞTİRİM}
-Bu bölümde CapsuX sisteminin fiziksel donanım entegrasyonu, gömülü mikrodenetleyici yazılımı, Qt6 C++ endüstriyel kontrol arayüzü, OpenCV 4.14.0 kamera entegrasyonu ve geliştirme sürecinde karşılaşılan mühendislik problemlerine geliştirilen çözümler detaylandırılmaktadır.
+Bu bölümde CapsuX sisteminin donanım kurulumu, gömülü yazılımı, Qt6 operatör arayüzü, kamera entegrasyonu, veri seti toplama ve etiketleme süreci, YOLOv8n model eğitimi, modelin C++ uygulamasına entegrasyonu ve geliştirme sırasında karşılaşılan problemlere getirilen çözümler anlatılmaktadır.
 
 \section{Gömülü Sistem (Arduino UNO) Donanım Kurulumu ve Yazılımı}
-Fiziksel doğrulama aşamasında Arduino Tabanlı UNO R3 (CH340) geliştirme kartı, büyük boy breadboard, ROBOPAZAR TCRT5000 kızılötesi optik sensör modülü, SG90 ($180^\circ$) servo motor, $5\text{ V } 2\text{ A}$ harici DC güç adaptörü ($5.5\times 2.1\text{ mm}$ dişi vidalı klemens ile), $5\text{ mm}$ yeşil/kırmızı LED'ler ($1/4\text{ W } 240\text{ }\Omega$ akım sınırlama dirençleri ile), pasif buzzer ($3\text{V}-7\text{V}, 12\text{ mm}$) ve AselsanNet AC1080 Full HD harici USB kamera bir araya getirilerek donanım test düzeneği kurulmuştur. Gerçekleştirilen donanım entegrasyonunun laboratuvar ortamındaki görüntüsü Şekil~\ref{fig:donanim-test}'te yer almaktadır.
-
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=0.78\textwidth]{sekiller/donanim_test_ortami.png}
-    \caption{CapsuX fiziksel donanım kurulumu: Arduino UNO, TCRT5000 IR sensör, SG90 servo ve AselsanNet USB kamera}
-    \label{fig:donanim-test}
-\end{figure}
-
-Arduino UNO üzerinde çalışan gömülü yazılımda yoklama (polling) yöntemi yerine donanım kesmesi (\texttt{attachInterrupt}) tercih edilmiştir. TCRT5000 sensörünün dijital çıkışı (\texttt{D0}) \texttt{Pin 2}'ye bağlanmış ve kapsül geçişinde tetiklenen \texttt{kapsulAlgilandiISR()} fonksiyonu içerisinde \texttt{millis()} tabanlı $200\text{ ms}$ ark/gürültü sönümleme (debounce) uygulanmıştır. Böylece aynı kapsülün birden fazla kez sayılması kesin olarak engellenmiştir.
-
-\section{Qt6 C++ Endüstriyel HMI Arayüzü ve Çift Yönlü UART Protokolü}
-Masaüstü kontrol yazılımı, operatörün göz yorgunluğunu azaltan endüstriyel karanlık tema (\texttt{\#0b1320} ve \texttt{\#142034}) renk paletiyle Qt 6.12.0 üzerinde tasarlanmıştır. Geliştirilen CapsuX HMI arayüzü Şekil~\ref{fig:qt-hmi}'de gösterilmiştir.
-
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=0.94\textwidth]{sekiller/qt_hmi_arayuzu.png}
-    \caption{CapsuX Qt6 C++ endüstriyel HMI arayüzü: canlı kamera akışı, AI ısı haritası, telemetri ve seri port kontrolü}
-    \label{fig:qt-hmi}
-\end{figure}
-
-Bilgisayar (Qt6 C++) ile Arduino UNO arasında kurulan çift yönlü seri haberleşme protokolündeki komut kümesi Tablo~\ref{tab:uart-protokol}'de özetlenmiştir.
+Donanım; Arduino UNO R3 (CH340), breadboard, TCRT5000 kızılötesi sensör modülü, SG90 servo motor, $5\text{ V}$ $2\text{ A}$ harici DC adaptör (vidalı klemens ile) ve AselsanNet AC1080 USB kameradan oluşmaktadır. Servo motor, çektiği ani akımın mikrodenetleyiciyi sıfırlamaması için harici adaptörden beslenmiş; adaptör ile Arduino'nun toprak hatları ortaklanmıştır. Bağlantılar Tablo~\ref{tab:baglanti}'de, ilk donanım doğrulama düzeneği Şekil~\ref{fig:donanim-test}'te verilmiştir.
 
 \begin{table}[H]
     \centering
-    \caption{Qt6 C++ arayüzü ve Arduino UNO arasındaki çift yönlü seri haberleşme protokolü}
-    \label{tab:uart-protokol}
-    \begin{tabular}{p{3.4cm}p{3.0cm}p{7.4cm}}
+    \caption{Donanım bileşenlerinin Arduino UNO bağlantıları}
+    \label{tab:baglanti}
+    \begin{tabular}{L{3.2cm}L{4.0cm}L{5.8cm}}
         \toprule
-        \textbf{Komut / Veri Paketi} & \textbf{İletim Yönü} & \textbf{Sistem Tepkisi ve Mekanik Aksiyon} \\
+        \textbf{Bileşen} & \textbf{Model} & \textbf{Bağlantı} \\
         \midrule
-        \texttt{KAPSUL\_GELDI\textbackslash n} & Arduino $\to$ C++ & Sensör kapsülü algıladı; kamera karesi yakalanır ve incelenir. \\
-        \texttt{'G'} ($1\text{ Byte}$) & C++ $\to$ Arduino & Sağlam karar; SG90 servo $0^\circ$ paralel konumda kalır (Yeşil Kutu). \\
-        \texttt{'R'} ($1\text{ Byte}$) & C++ $\to$ Arduino & Kusurlu karar; SG90 servo $45^\circ$ döner ve kapsülü ayırır (Kırmızı Kutu). \\
-        \texttt{'E'} ($1\text{ Byte}$) & C++ $\to$ Arduino & Acil Durdurma (Fail-Safe); sistem durur ve servo güvenli açıya geçer. \\
+        Kapsül sensörü & TCRT5000 (HW-870) & D0 $\to$ \textbf{D2}, VCC $\to$ 5V, GND $\to$ GND \\
+        Ayırıcı & SG90 + çubuk kol & Sinyal $\to$ \textbf{D9}, besleme harici 5V 2A, ortak GND \\
+        Kamera & AselsanNet AC1080 & USB, DirectShow indeks 0 \\
+        Mikrodenetleyici & Arduino UNO (CH340) & USB seri port (COM3), $9600$ Baud \\
         \bottomrule
     \end{tabular}
 \end{table}
 
-\section{OpenCV 4.14.0 Entegrasyonu ve AselsanNet Kamera Akışı}
-Görüntü işleme altyapısı için \texttt{C:/opencv} dizininde kurulu olan OpenCV 4.14.0 kütüphanesi \texttt{CMakeLists.txt} dosyasına entegre edilmiştir. \texttt{mainwindow.cpp} içerisinde harici AselsanNet USB kamerası varsayılan olarak (\texttt{cv::VideoCapture(1, cv::CAP\_DSHOW)}) açılmakta; $30\text{ ms}$ periyotlu \texttt{QTimer} her tetiklendiğinde \texttt{kameraKaresiniGuncelle()} yuvası çalıştırılmaktadır. Kameradan alınan BGR formatındaki \texttt{cv::Mat} görüntüsü \texttt{cv::cvtColor(frame, rgbFrame, cv::COLOR\_BGR2RGB)} ile RGB uzayına çevrilerek \texttt{QImage::Format\_RGB888} formatında arayüzde gerçek zamanlı gösterilmektedir.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.72\textwidth]{sekiller/donanim_test_ortami.png}
+    \caption{İlk donanım doğrulama düzeneği: Arduino UNO, TCRT5000 sensör, SG90 servo ve USB kamera}
+    \label{fig:donanim-test}
+\end{figure}
 
-\section{Uygulamada Karşılaşılan Uyumsuzluklar ve Çözüm Yöntemleri}
-Projenin gerçekleştirimi sırasında üç önemli donanım-yazılım uyumsuzluğu tespit edilmiş ve özgün mühendislik yöntemleriyle çözülmüştür:
+Gömülü yazılımda yoklama (polling) yerine donanım kesmesi tercih edilmiştir. Kesme fonksiyonu (\texttt{kapsulGordu}) yalnızca bir bayrak kurar; seri port yazımı ana döngüde yapılır, böylece kesme içinde zaman alan işlem yapılmaz. Testlerde tek bir kapsülün sensör önünden geçerken yaklaşık $253\text{ ms}$ arayla iki düşen kenar ürettiği ölçülmüştür. Bu nedenle kesme fonksiyonunda \texttt{millis()} ile son geçerli tetikten $600\text{ ms}$ geçmeden gelen kenarlar yok sayılmaktadır. Bilgisayardan gelen komutlar satır sonuna kadar en fazla 32 karakterlik bir tamponda biriktirilerek işlenir; böylece \texttt{A:120} gibi çok karakterli canlı açı komutları da güvenle çözümlenir. Firmware kodunun tamamı Ek A'da verilmiştir.
 
-\subsection{MSVC OpenCV DLL ile MinGW GCC 13.1.0 ABI uyumsuzluğu ve sembol köprüsü}
-Bilgisayarda kurulu olan resmi OpenCV 4.14.0 ikili dosyaları (\texttt{opencv\_world4140.dll}) Microsoft Visual C++ (MSVC \texttt{vc16}) derleyicisi ile derlenmiştir. Buna karşın Qt 6.12.0 ortamı MinGW GCC 13.1.0 derleyicisini kullanmaktadır. C++ dilinde farklı derleyiciler sınıf ve fonksiyon isimlerini farklı şifreleme (Name Mangling / ABI) kurallarıyla dışa aktardığı için (örneğin GCC \texttt{\_ZN2cv12VideoCaptureC1Ei} ararken MSVC DLL içerisinde \texttt{??0VideoCapture@cv@@QEAA@H@Z} bulunması) standart bağlama aşamasında \texttt{undefined reference} hataları oluşmuştur.
+\section{Qt6 C++ Operatör Arayüzü ve Seri Haberleşme Protokolü}
+Masaüstü kontrol yazılımı, operatörün göz yorgunluğunu azaltan koyu lacivert (\texttt{\#0b1320}, \texttt{\#142034}) endüstriyel bir temayla Qt 6.12 üzerinde geliştirilmiştir. Arayüz; canlı kamera akışı ve kamera seçimi, yapay zeka analiz paneli (modele verilen kare, bulunan kutu, sınıf, güven skoru, kararın tetikten kaç ms sonra verildiği), üretim sayaçları ve anlık hata oranı, donanım/haberleşme durumu ile çıkarım süresi, operatör kontrolleri (başlat, acil durdurma, sayaç sıfırlama), kamera ve veri seti çekim ayarları ile servo kalibrasyon panellerinden oluşmaktadır. Gerçek bir çalışma anından alınan ekran görüntüsü Şekil~\ref{fig:qt-hmi}'de verilmiştir.
 
-\textbf{Çözüm Yöntemi:} OpenCV'yi kaynak koddan saatlerce yeniden derlemek yerine, \texttt{CMakeLists.txt} içerisinde \texttt{dlltool} aracı kullanılarak Itanium C++ ABI sembollerini doğrudan MSVC DLL ihracatlarına yönlendiren özel bir tanım dosyası (\texttt{opencv\_mingw\_bridge.def}) ve statik ithalat kütüphanesi (\texttt{libopencv\_mingw\_bridge.a}) otomatik olarak üretilmiştir. Ayrıca \texttt{CMake} \texttt{POST\_BUILD} adımı ile gerekli DLL dosyaları otomatik olarak \texttt{build/} dizinine kopyalanmıştır.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{sekiller/hmi_yapay_zeka_karar.png}
+    \caption{CapsuX operatör arayüzü: model kapsülü \%85,5 güvenle ``sağlam'' buldu, tetikten +636 ms sonra \texttt{G} komutu gönderildi}
+    \label{fig:qt-hmi}
+\end{figure}
 
-\subsection{Seri port veri parçalanması (fragmentation) problemi}
-USB-UART üzerinden gelen \texttt{"KAPSUL\_GELDI\textbackslash r\textbackslash n"} mesajı, işletim sistemi tampon belleğine bazen iki parça halinde (\texttt{"KAPSUL\_"} ve \texttt{"GELDI\textbackslash r\textbackslash n"}) düşebilmektedir.
+Bilgisayar ile Arduino arasındaki çift yönlü protokol Tablo~\ref{tab:uart-protokol}'de özetlenmiştir.
 
-\textbf{Çözüm Yöntemi:} \texttt{MainWindow} sınıfında kalıcı bir \texttt{m\_serialBuffer} tamponu tanımlanmış; gelen baytlar satır sonu karakteri (\texttt{'\textbackslash n'}) görülene kadar biriktirilerek yalnızca tam satırların işlenmesi garanti altına alınmıştır.
+\begin{table}[H]
+    \centering
+    \caption{Qt6 arayüzü ile Arduino UNO arasındaki seri haberleşme protokolü}
+    \label{tab:uart-protokol}
+    \begin{tabular}{L{3.5cm}L{2.5cm}L{7.0cm}}
+        \toprule
+        \textbf{Komut / Mesaj} & \textbf{Yön} & \textbf{Anlamı ve Tepki} \\
+        \midrule
+        \texttt{S} & PC $\to$ Arduino & Sistemi başlat; kol $90^\circ$, \texttt{DURUM: SISTEM\_AKTIF} \\
+        \texttt{E} & PC $\to$ Arduino & Acil durdurma; sensör mesajları kesilir, kol $90^\circ$ \\
+        \texttt{C} & PC $\to$ Arduino & Kalibrasyon; kol $90^\circ$ açık konuma \\
+        \texttt{G} & PC $\to$ Arduino & Sağlam; kol $90^\circ$'de kalır, cevap \texttt{KABUL} \\
+        \texttt{R} & PC $\to$ Arduino & Hatalı; kol $0^\circ$'ye iner, $650\text{ ms}$ sonra kalkar, cevap \texttt{RED} \\
+        \texttt{A:<0-180>} & PC $\to$ Arduino & Canlı servo açı testi \\
+        \texttt{SISTEM\_BASLATILDI} & Arduino $\to$ PC & Açılış mesajı; arayüzde ``Bağlı ve Aktif'' \\
+        \texttt{KAPSUL\_GELDI} & Arduino $\to$ PC & Sensör tetiklendi; seri çekim ve yapay zeka kararı başlar \\
+        \texttt{KABUL} / \texttt{RED} & Arduino $\to$ PC & Ayırma onayı; sayaçlar ve hata oranı güncellenir \\
+        \bottomrule
+    \end{tabular}
+\end{table}
 
-\subsection{Endüstriyel USB kamera ısınma (warm-up) gecikmesi ve Fail-Safe toleransı}
-Harici USB kameralar ilk başlatıldığında optik sensörün otomatik pozlama (auto-exposure) ayarı nedeniyle ilk $5-15$ kare boyunca boş çerçeve döndürebilmektedir.
+\section{OpenCV ile Kamera Entegrasyonu}
+Kamera, OpenCV \texttt{cv::VideoCapture} ile DirectShow arka ucu üzerinden açılmaktadır. Uygulama açılışta önce harici kamerayı (indeks 0), bulamazsa dizüstü bilgisayar kamerasını, o da yoksa simülasyon modunu başlatır; operatör çalışma sırasında kameralar arasında geçiş yapabilir. Başlangıçta $1280\times 720$ çözünürlük ve MJPG biçimi istenmiş, ancak kameranın DirectShow altında yalnızca sıkıştırılmamış YUY2 biçimi sunduğu ve bu çözünürlükte kare hızının $\sim$10 FPS'e düştüğü görülmüştür. Bu hızda hareketli kapsül iki kare arasında kadrajdan kaçabildiği için kod, MJPG alınamadığında otomatik olarak $640\times 480$ / $\sim$30 FPS'e geçecek şekilde düzenlenmiştir. Hareket bulanıklığını önlemek için otomatik pozlama kapatılarak manuel pozlama $-8$ ($\approx 4\text{ ms}$) değerine ayarlanmış, eksik kalan ışık bir telefon feneriyle sağlanmıştır. Pozlama, parlaklık ve tetik gecikmesi \texttt{QSettings} ile kaydedilerek veri seti çekimi ve çalışma boyunca aynı görüntü koşulları korunmuştur.
 
-\textbf{Çözüm Yöntemi:} İlk boş karede hatalı biçimde ``Kamera Koptu'' alarmı verilmesini önlemek amacıyla \texttt{m\_emptyFrameCount} sayacı eklenmiş; yalnızca üst üste $60$ kare ($\approx 1.8\text{ s}$) boyunca görüntü alınamadığında gerçek donanım kopması kararı verilerek Fail-Safe mekanizması devreye sokulmuştur.
+\section{Veri Seti Toplama ve Otomatik Etiketleme}
+Veri seti tamamen bu prototip üzerinde, arayüze eklenen veri seti çekim modu ile toplanmıştır. Operatör kapsülü kanala koyup klavyeden \texttt{S} (sağlam) veya \texttt{H} (hatalı) tuşuna basarak ya da ``sensör tetikleyince sağlam/hatalı klasörüne kaydet'' seçeneğiyle kapsülü rampadan bırakarak fotoğrafları doğrudan ilgili sınıf klasörüne kaydedebilmektedir. Hatalı örnekler için kapsüller kırılmış, kesilmiş (yaklaşık \%70 ve \%30'luk parçalar), ezilmiş ve küçük parçalara ayrılmıştır. Karanlık, bulanık veya kapsülün kadrajdan taştığı fotoğraflar elle ayıklanmıştır. Model eğitimi 190 fotoğraf (sağlam 94, hatalı 96) ile yapılmış, sonradan eklenen 10 fotoğrafla birlikte toplam 200 fotoğraf (sağlam 98, hatalı 102) son testlerde kullanılmıştır.
+
+Kapsüller tek renk (kırmızı) olduğundan sınırlayıcı kutular elle çizilmemiştir. PowerShell ile yazılan \texttt{autolabel.ps1} betiği her fotoğraftaki kırmızı pikselleri ($R \ge 90$, $R > G + 45$, $R > B + 45$) bulur, bunları 8-komşuluklu bağlı bileşenlere ayırır ve en büyük bileşenin çevresine YOLO biçiminde kutu yazar. Ray üzerindeki kırmızı yansımalar bileşen birleştirme kuralıyla elenmiş, sınıf etiketi fotoğrafın bulunduğu klasörden alınmıştır. Üretilen kutular örnek tablolar üzerinde gözle kontrol edilmiştir. Veri seti her 5 fotoğraftan biri doğrulamaya ayrılacak şekilde 153 eğitim ve 37 doğrulama fotoğrafına bölünmüştür.
+
+\section{Sensör Tetikli Seri Çekim ile Kare Seçimi}
+Hareketli kapsülün tek bir sabit gecikmeyle fotoğraflanması, kapsülün hızı her bırakışta değiştiği için kapsülün kadraj kenarında, yarım veya hiç görünmeden yakalanmasına yol açmıştır. Bu nedenle aşağıdaki seri çekim yöntemi geliştirilmiştir:
+\begin{enumerate}
+    \item Sensör tetiklendiği andaki (kapsülsüz) kare arka plan olarak saklanır.
+    \item Kalibre edilen gecikme (varsayılan $450\text{ ms}$) etrafındaki $\pm 350\text{ ms}$'lik pencerede gelen tüm kareler puanlanır. Arka planda da kırmızı olan pikseller (ör. turuncu servo kablosu) yok sayılarak kapsüle ait kırmızı bölge bulunur.
+    \item Kırmızı bölge kadrajın sol veya sağ kenarına değiyorsa kapsül yarım görünüyordur ve kareye çok düşük puan verilir. Tam görünen kareler arasında kadraj ortasına en yakın olan seçilir.
+    \item Kapsül tam görünür halde yakalandıktan sonra kadrajdan çıkmaya başladığı anda pencerenin sonu beklenmeden karar verilir (erken bitiş); böylece komut servoya daha erken ulaşır.
+\end{enumerate}
+Puanlama, OpenCV'ye yeni fonksiyon eklemeden düz C++ ile her 4 pikselden biri örneklenerek yapılmakta ve kare başına $1\text{ ms}$'den kısa sürmektedir. Kalibrasyon modunda son seri çekimin tüm kareleri ofset ve puanlarıyla diske yazılarak tetik gecikmesinin ayarlanması kolaylaştırılmıştır.
+
+\section{YOLOv8n Model Eğitimi}
+Model, Ultralytics YOLOv8n mimarisi ile COCO ön eğitimli ağırlıklardan başlayarak transfer öğrenme yöntemiyle Google Colab üzerinde NVIDIA T4 GPU ile eğitilmiştir. Telefon feneriyle sağlanan aydınlatmanın değişkenliğine karşı parlaklık ve doygunluk artırımları yüksek tutulmuştur. Eğitim parametreleri Tablo~\ref{tab:egitim}'de verilmiştir.
+
+\begin{table}[H]
+    \centering
+    \caption{YOLOv8n eğitim parametreleri}
+    \label{tab:egitim}
+    \begin{tabular}{L{3.6cm}L{9.8cm}}
+        \toprule
+        \textbf{Parametre} & \textbf{Değer} \\
+        \midrule
+        Model & YOLOv8n (COCO ön eğitimli, transfer öğrenme) \\
+        Sınıflar & 0: \texttt{saglam}, 1: \texttt{hatali} \\
+        Veri & 153 eğitim / 37 doğrulama fotoğrafı ($640\times 480$) \\
+        Girdi boyutu & $640\times 640$ (letterbox) \\
+        Epoch / erken durdurma & 120 / sabır 40 \\
+        Batch & 16 \\
+        Veri artırma & HSV (ton 0.01, doygunluk 0.4, parlaklık 0.5), $\pm 15^\circ$ döndürme, \%10 kaydırma, \%30 ölçek, yatay/dikey çevirme, mosaic \\
+        Dışa aktarma & ONNX, opset 12, sabit girdi $1\times 3\times 640\times 640$, çıktı $1\times 6\times 8400$ \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\section{Modelin C++ Uygulamasına Entegrasyonu}
+Arayüz MinGW ile derlenirken hazır OpenCV paketi MSVC ile derlenmiştir. İki derleyicinin C++ ikili arayüzleri (\texttt{std::string} ve \texttt{std::vector} bellek yerleşimleri) farklı olduğundan OpenCV'nin \texttt{cv::dnn} modülünü MinGW'den çağırmak güvenli değildir. Bu nedenle model, derleyiciden bağımsız olan ONNX Runtime 1.20.1 C arayüzü ile çalıştırılmıştır:
+\begin{itemize}
+    \item \texttt{onnxruntime.dll} derleme sırasında bağlanmaz; çalışma anında \texttt{QLibrary} ile tam yolundan yüklenir ve \texttt{OrtGetApiBase()} ile API tablosu alınır. Tam yol kullanımı, Windows'un sistem klasöründeki eski bir \texttt{onnxruntime.dll} sürümünün yanlışlıkla yüklenmesini de engeller.
+    \item Ön işleme (oranı koruyarak $640\times 640$'a sığdırma, gri 114 dolgu, RGB, $[0,1]$ aralığında NCHW tensör) ve son işleme (8400 aday kutu içinden en yüksek skorlu kutunun seçilip orijinal görüntü koordinatlarına dönüştürülmesi) Ultralytics ile aynı mantıkla \texttt{YoloDetector} sınıfında yazılmıştır (Ek B).
+    \item Program açılışında model boş bir kareyle bir kez çalıştırılarak ısıtılır; böylece ilk kapsülde gecikme yaşanmaz.
+    \item Model veya DLL bulunamazsa uygulama çökmez, uyarı vererek simülasyon moduna geçer.
+    \item Modelin fotoğraf klasörleri üzerinde toplu test edilebilmesi için aynı \texttt{YoloDetector} sınıfını kullanan \texttt{capsux\_ai\_test.exe} konsol aracı geliştirilmiştir.
+\end{itemize}
+
+\section{Uygulamada Karşılaşılan Problemler ve Çözümleri}
+
+\subsection{MSVC OpenCV DLL ile MinGW GCC ABI uyumsuzluğu}
+Bilgisayarda kurulu resmi OpenCV 4.14.0 ikili dosyası (\texttt{opencv\_world4140.dll}) MSVC ile derlenmişken Qt 6.12 ortamı MinGW GCC kullanmaktadır. Farklı derleyiciler C++ sembol isimlerini farklı kurallarla şifrelediği için (GCC \url{_ZN2cv12VideoCaptureC1Eii} ararken DLL içinde \url{??0VideoCapture@cv@@QEAA@HH@Z} bulunması) bağlama aşamasında \texttt{undefined reference} hataları oluşmuştur. OpenCV'yi kaynak koddan yeniden derlemek yerine, \texttt{CMakeLists.txt} içinde \texttt{dlltool} ile kullanılan sınırlı sayıdaki sembolü MSVC karşılıklarına yönlendiren bir tanım dosyası (\texttt{opencv\_mingw\_bridge.def}) ve ithalat kütüphanesi (\texttt{libopencv\_mingw\_bridge.a}) otomatik olarak üretilmiştir. Köprü yalnızca kamera yakalama ve renk dönüşümü için kullanılmış; yapay zeka çıkarımı için ONNX Runtime C API'sine geçilmiştir.
+
+\subsection{Seri port veri parçalanması}
+USB-UART üzerinden gelen \texttt{KAPSUL\_GELDI} mesajı işletim sistemi tamponuna bazen iki parça halinde düşebilmektedir. \texttt{MainWindow} sınıfında kalıcı bir tampon tanımlanmış, gelen baytlar satır sonu görülene kadar biriktirilerek yalnızca tam satırlar işlenmiştir. Aynı yaklaşım Arduino tarafında komut okumada da uygulanmıştır.
+
+\subsection{Diğer problemler}
+Geliştirme ve test sürecinde karşılaşılan diğer problemler ve çözümleri Tablo~\ref{tab:problemler}'de özetlenmiştir.
+
+\begin{table}[H]
+    \centering
+    \caption{Karşılaşılan problemler, kök nedenleri ve çözümleri}
+    \label{tab:problemler}
+    \begin{tabular}{L{3.4cm}L{4.3cm}L{5.3cm}}
+        \toprule
+        \textbf{Problem} & \textbf{Kök Neden} & \textbf{Çözüm} \\
+        \midrule
+        Tek kapsül iki kez sayılıyordu & Sensör tek geçişte $\sim$253 ms arayla iki kenar üretiyor & Firmware'de $600\text{ ms}$ \texttt{millis()} tetik kilidi \\
+        Uygulama yanlış kamerayla açılıyordu & Windows harici kameraya indeks 0 vermiş & Açılışta önce indeks 0 denenir, menü adları düzeltildi \\
+        Fotoğraflar bulanık & Otomatik pozlama hareketli kapsül için çok uzun & Manuel pozlama $-8$ ve telefon feneri; ayarlar kalıcı \\
+        $1280\times 720$'de kapsül kaçıyordu & Kamera MJPG vermiyor, YUY2'de $\sim$10 FPS & MJPG yoksa otomatik $640\times 480$ / $\sim$30 FPS \\
+        Sabit gecikmede kapsül yarım / kenarda & Kapsül hızı her bırakışta farklı & Sensör tetikli seri çekim ve kırmızı piksel puanlama \\
+        Fener parlaması kare seçimini bozuyordu & İlk yöntem arka plan farkına dayanıyordu & Renk tabanlı (kırmızı) puanlamaya geçildi \\
+        \texttt{cv::dnn} kullanılamadı & MinGW--MSVC C++ ABI uyumsuzluğu & ONNX Runtime C API, çalışma anında DLL yükleme \\
+        Az kesik kapsül ``sağlam'' geçti & Model sınırda kararsız (\%65,7) & Geçme eşiği \%50'den \%80'e yükseltildi \\
+        Karar servoya geç kalabilirdi & Seri çekim penceresi $\sim$800 ms & Kapsül kadrajdan çıkınca erken karar ($\sim$+360 ms) \\
+        \bottomrule
+    \end{tabular}
+\end{table}

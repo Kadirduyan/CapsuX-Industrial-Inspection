@@ -1,102 +1,172 @@
 \chapter{BULGULAR, MALİYET, ENERJİ VE PERFORMANS ANALİZİ}
-Bu bölümde CapsuX sisteminin donanım-yazılım entegrasyon test sonuçları, tepki süresi ve kare hızı performans ölçümleri, donanım bileşenlerinin çalışma modlarına göre enerji/güç analizi, gerçek satın alma faturalarına dayalı tekil prototip ve seri üretim maliyet tablosu ile proje iş-zaman çizelgesi sunulmaktadır.
+Bu bölümde yapay zeka modelinin eğitim ve test sonuçları, sistemin zamanlama ve performans ölçümleri, enerji ve maliyet analizi ile proje iş-zaman çizelgesi sunulmaktadır.
 
-\section{Sistem Test Metotları ve Performans Test Sonuçları}
-Sistemin genel doğrulaması için birim testleri (Unit Test), donanım-yazılım bütünleştirme testleri (Integration Test) ve hata toleransı (Fail-Safe) stres testleri uygulanmıştır. Gerçekleştirilen performans ölçümlerinin sonuçları Tablo~\ref{tab:performans-test}'te verilmiştir.
+\section{Model Eğitim Sonuçları}
+Eğitim sonunda doğrulama setinde (37 fotoğraf) elde edilen metrikler Tablo~\ref{tab:metrikler}'de, eğitim boyunca kayıp ve metrik değişimleri Şekil~\ref{fig:egitim-grafik}'te, doğrulama setinin karmaşıklık matrisi ise Şekil~\ref{fig:confusion}'da verilmiştir.
 
 \begin{table}[H]
     \centering
-    \caption{CapsuX donanım ve yazılım alt sistemlerinin performans test sonuçları}
-    \label{tab:performans-test}
-    \begin{tabular}{p{4.3cm}p{3.0cm}p{3.1cm}p{3.2cm}}
+    \caption{YOLOv8n modelinin doğrulama seti metrikleri (120. epoch)}
+    \label{tab:metrikler}
+    \begin{tabular}{L{6.5cm}c}
         \toprule
-        \textbf{Test Edilen Parametre} & \textbf{Hedef Değer} & \textbf{Ölçülen Değer} & \textbf{Durum / Başarım} \\
+        \textbf{Metrik} & \textbf{Değer} \\
         \midrule
-        IR Sensör Kesme Tepki Süresi & $< 1\text{ ms}$ & $\approx 12\text{ }\mu\text{s}$ (\texttt{FALLING}) & Başarılı (Tam Zamanlı) \\
-        Gürültü Sönümleme (Debounce) & $200\text{ ms}$ & $200\text{ ms}$ (Çift sayım $\%0$) & Başarılı (Kararlı) \\
-        UART Komut İletim Gecikmesi & $< 20\text{ ms}$ & $\approx 14.5\text{ ms}$ ($9600\text{ Baud}$) & Başarılı \\
-        AselsanNet AC1080 Kamera Akışı & $30\text{ FPS}$ ($720\text{p}$) & $30.0\text{ FPS}$ ($30\text{ ms}$ periyot) & Başarılı (Sıfır Gecikme) \\
-        Kare Dönüşüm Süresi (\texttt{BGR2RGB}) & $< 5\text{ ms}$ & $1.4\text{ ms}$ (\texttt{QImage} sıfır kopya) & Başarılı \\
-        SG90 Servo $0^\circ \to 45^\circ$ Dönüş & $< 120\text{ ms}$ & $\approx 90\text{ ms}$ ($5.0\text{ V}$ DC) & Başarılı \\
+        Kesinlik (Precision) & $0.99$ \\
+        Duyarlılık (Recall) & $0.98$ \\
+        mAP@50 & $\approx 0.99$--$1.00$ \\
+        mAP@50-95 & $0.89$ \\
         \bottomrule
     \end{tabular}
 \end{table}
 
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\textwidth]{sekiller/egitim_grafikleri.png}
+    \caption{Eğitim ve doğrulama kayıpları ile kesinlik, duyarlılık ve mAP metriklerinin epoch'lara göre değişimi}
+    \label{fig:egitim-grafik}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.62\textwidth]{sekiller/egitim_confusion_matrix.png}
+    \caption{Doğrulama seti karmaşıklık matrisi}
+    \label{fig:confusion}
+\end{figure}
+
+Karmaşıklık matrisinde doğrulama setindeki 18 sağlam ve 19 hatalı kapsülün tamamı doğru sınıflandırılmış, iki sınıf arasında hiç karışma olmamıştır. ``background'' sütunundaki değerler, Ultralytics'in doğrulamada çok düşük güven eşiğiyle ($0.001$) saydığı ve aynı kapsül çevresinde oluşan ikincil kutulardan kaynaklanmaktadır. CapsuX uygulaması her karede yalnızca en yüksek skorlu tek kutuyu kullandığından bu ikincil kutular karara etki etmez.
+
+Kayıp eğrilerinin eğitim boyunca düzenli olarak azalması ve doğrulama kayıplarının eğitim kayıplarıyla birlikte düşmesi, küçük veri setine rağmen belirgin bir aşırı öğrenme (overfitting) olmadığını göstermektedir. Bununla birlikte doğrulama setinin 37 fotoğraftan oluştuğu ve tüm fotoğrafların aynı prototip ve ışık koşullarında çekildiği göz önünde bulundurulmalıdır; bu metrikler farklı ortamlara genellenebilirliği değil, bu sistemdeki başarımı göstermektedir.
+
+\section{Uygulama İçinde Gerçek Karar Kuralıyla Test}
+Modelin Ultralytics dışında, CapsuX'in kendi C++ çıkarım kodu ve gerçek karar kuralı ($\hat{p}\ge 0.80$ ve sınıf ``sağlam'' ise geç) ile nasıl çalıştığını ölçmek için \texttt{capsux\_ai\_test.exe} aracı 200 fotoğrafın tamamı üzerinde çalıştırılmıştır. Sonuçlar Tablo~\ref{tab:karar-test}'te verilmiştir.
+
+\begin{table}[H]
+    \centering
+    \caption{C++ uygulamasında \%80 eşikli karar kuralıyla 200 fotoğraf üzerinde test sonucu}
+    \label{tab:karar-test}
+    \begin{tabular}{L{4.2cm}ccc}
+        \toprule
+        \textbf{Gerçek Sınıf} & \textbf{Fotoğraf} & \textbf{Geçti (G)} & \textbf{Reddedildi (R)} \\
+        \midrule
+        Sağlam & 98 & 83 & 15 \\
+        Hatalı & 102 & \textbf{0} & \textbf{102} \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Test sonucunda \textbf{hiçbir hatalı kapsül geçmemiştir} (hatalı kapsül yakalama oranı \%100). Reddedilen 15 sağlam kapsül çoğunlukla bulanık veya eğik çekilmiş karelerdir; bu kareler model tarafından ``sağlam'' bulunmuş ancak güven skoru \%80'in altında kalmıştır. Eşiğin \%80 olarak seçilmesinin nedeni, gerçek bantta denenen az kesik bir kapsülün \%65,7 güvenle ``sağlam'' çıkmasıdır; veri setindeki sağlam kapsüllerin büyük çoğunluğu ise \%80--91 aralığında güven almaktadır. Böylece sistem, sağlam ürün firesini (\%15) hatalı ürün kaçırma riskine tercih eden güvenli taraf davranışı göstermektedir. Modelin örnek tahminleri Şekil~\ref{fig:ornek-tahmin}'de verilmiştir.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{sekiller/ai_ornek_tahminler.jpg}
+    \caption{CapsuX C++ çıkarım kodunun örnek tahminleri. Üst sıra: sağlam kapsüller (GEÇTİ). Alt sıra: kırık, kesik ve yarım kapsüller (RED)}
+    \label{fig:ornek-tahmin}
+\end{figure}
+
+\section{Zamanlama ve Performans Ölçümleri}
+Kapalı çevrim ayırmanın çalışabilmesi için kararın, kapsül sensörden servo kola ulaşmadan önce verilmesi gerekmektedir. Arayüz her kapsül için kararın tetikten kaç ms sonra gönderildiğini göstermektedir. Ölçülen değerler Tablo~\ref{tab:performans-test}'te verilmiştir.
+
+\begin{table}[H]
+    \centering
+    \caption{CapsuX sisteminin ölçülen performans değerleri}
+    \label{tab:performans-test}
+    \begin{tabular}{L{5.2cm}L{3.1cm}L{4.7cm}}
+        \toprule
+        \textbf{Parametre} & \textbf{Ölçülen Değer} & \textbf{Açıklama} \\
+        \midrule
+        Kamera kare hızı & $\sim$30 FPS & $640\times 480$, YUY2, DirectShow \\
+        Pozlama süresi & $\approx 4\text{ ms}$ & Manuel pozlama $-8$ \\
+        Sensör--kadraj ortası süresi & $\approx 450\text{ ms}$ & Kalibre edilen tetik gecikmesi \\
+        Kare puanlama süresi & $< 1\text{ ms}$ / kare & 4 pikselde bir örnekleme \\
+        YOLOv8n çıkarım süresi & $28$--$35\text{ ms}$ & Dizüstü işlemci, GPU yok \\
+        Tetikten karar komutuna süre & $+360$--$+640\text{ ms}$ & Erken bitişli seri çekim dahil \\
+        Servo red hareketi & $650\text{ ms}$ & $0^\circ$'de bekleme, sonra $90^\circ$ \\
+        Çift tetik oranı (kilit sonrası) & 0 & $600\text{ ms}$ ISR kilidi \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Uçtan uca testlerde kararın tetikten tipik olarak $360$--$640\text{ ms}$ sonra servoya ulaştığı ve bu sürenin, kapsül servo kola ulaşmadan kolun konumlanmasına yettiği görülmüştür. Şekil~\ref{fig:qt-hmi}'deki örnekte karar tetikten $+636\text{ ms}$ sonra verilmiştir. Çıkarım süresi toplam gecikmenin yalnızca küçük bir kısmını oluşturmaktadır; gecikmenin büyük bölümü kapsülün kamera kadrajına ulaşması için geçen fiziksel süredir.
+
 \section{Donanım İçin Gerekli Enerji ve Güç Analizi}
-Gömülü alt sistemin ($V_{CC} = 5.0\text{ V}$ DC, $2\text{ A}$ harici adaptör ve vidalı klemens beslemesi altında) dört farklı çalışma modundaki (\textbf{Minimum / Uyku}, \textbf{Boşta Bekleme / Idle}, \textbf{Aktif Denetim} ve \textbf{Maksimum Tepe Yük / Peak}) akım ve güç tüketimi Denklem~(5.1) uyarınca analiz edilmiştir:
+Gömülü alt sistemin ($V_{CC} = 5.0\text{ V}$ DC) farklı çalışma modlarındaki akım ve güç tüketimi Denklem~(5.1) ile hesaplanmıştır:
 
 \begin{equation}
 P_{\text{toplam}} = V_{CC} \times \sum_{i=1}^{N} I_i, \qquad E_{\text{saatlik}} = P_{\text{aktif}} \times t \quad (\text{Wh})
 \end{equation}
 
-Gömülü donanım bileşenlerinin çalışma rejimlerine göre akım ($\text{mA}$) ve güç ($\text{W}$) analiz tablosu Tablo~\ref{tab:enerji-analizi}'de detaylandırılmıştır.
+Bileşenlerin bilgi föylerine dayalı tahmini akım ve güç değerleri Tablo~\ref{tab:enerji-analizi}'de verilmiştir. USB kamera ve bilgisayar, dizüstü bilgisayarın kendi güç kaynağından beslendiği için tabloya dahil edilmemiştir.
 
 \begin{table}[H]
     \centering
-    \caption{Donanım bileşenlerinin çalışma modlarına göre akım ve enerji tüketim analizi ($5\text{ V}$ DC)}
+    \caption{Gömülü donanım bileşenlerinin çalışma modlarına göre tahmini akım ve güç tüketimi ($5\text{ V}$ DC)}
     \label{tab:enerji-analizi}
-    \begin{tabular}{p{4.1cm}cccc}
+    \begin{tabular}{L{3.9cm}cccc}
         \toprule
-        \textbf{Donanım Bileşeni} & \textbf{Uyku (Min)} & \textbf{Bekleme (Idle)} & \textbf{Aktif Çalışma} & \textbf{Maksimum (Tepe)} \\
+        \textbf{Bileşen} & \textbf{Uyku} & \textbf{Bekleme} & \textbf{Aktif} & \textbf{Tepe} \\
         \midrule
         Arduino UNO R3 (CH340) & $15\text{ mA}$ & $42\text{ mA}$ & $50\text{ mA}$ & $65\text{ mA}$ \\
-        TCRT5000 IR Optik Sensör & $5\text{ mA}$ & $18\text{ mA}$ & $22\text{ mA}$ & $25\text{ mA}$ \\
-        SG90 Servo Motor ($180^\circ$) & $8\text{ mA}$ & $10\text{ mA}$ & $140\text{ mA}$ & $360\text{ mA}$ (Kalkış) \\
-        5mm LED'ler + Pasif Buzzer & $0\text{ mA}$ & $12\text{ mA}$ & $35\text{ mA}$ & $60\text{ mA}$ \\
+        TCRT5000 IR Sensör & $5\text{ mA}$ & $18\text{ mA}$ & $22\text{ mA}$ & $25\text{ mA}$ \\
+        SG90 Servo Motor & $8\text{ mA}$ & $10\text{ mA}$ & $140\text{ mA}$ & $360\text{ mA}$ \\
         \midrule
-        \textbf{Toplam Akım ($I_{\text{top}}$)} & \textbf{$28\text{ mA}$} & \textbf{$82\text{ mA}$} & \textbf{$247\text{ mA}$} & \textbf{$510\text{ mA}$} \\
-        \textbf{Toplam Güç ($P_{\text{top}}$ @ $5\text{ V}$)} & \textbf{$0.14\text{ W}$} & \textbf{$0.41\text{ W}$} & \textbf{$1.24\text{ W}$} & \textbf{$2.55\text{ W}$} \\
+        \textbf{Toplam Akım} & \textbf{$28\text{ mA}$} & \textbf{$70\text{ mA}$} & \textbf{$212\text{ mA}$} & \textbf{$450\text{ mA}$} \\
+        \textbf{Toplam Güç (@ $5\text{ V}$)} & \textbf{$0.14\text{ W}$} & \textbf{$0.35\text{ W}$} & \textbf{$1.06\text{ W}$} & \textbf{$2.25\text{ W}$} \\
         \bottomrule
     \end{tabular}
 \end{table}
 
-Tablo~\ref{tab:enerji-analizi}'de görüldüğü üzere sistemin maksimum tepe akımı $510\text{ mA}$ ($2.55\text{ W}$) seviyesindedir. Sistemde kullanılan $5\text{ V } 2\text{ A}$ ($2000\text{ mA} / 10\text{ W}$) DC adaptör ve $2.1\text{ mm}$ dişi vidalı klemens beslemesi, SG90 servo motorun ani kalkış (stall/peak) akımlarında dahi mikrodenetleyici üzerinde gerilim düşümü (brown-out reset) yaşanmasını tamamen engellemektedir.
+Sistemin tepe akımı yaklaşık $450\text{ mA}$ ($2.25\text{ W}$) seviyesindedir. Servo motor $5\text{ V}$ $2\text{ A}$ ($10\text{ W}$) harici adaptörden beslendiği için ani kalkış akımlarında mikrodenetleyicide gerilim düşümü kaynaklı sıfırlanma (brown-out reset) yaşanmamaktadır. Sistem aktif denetim modunda saatte yaklaşık $1.06\text{ Wh}$ enerji tüketmektedir.
 
-\section{Donanım Bileşenlerinin Maliyet Analizi (Prototip ve Seri Üretim)}
-Proje kapsamında temin edilen tüm elektronik ve optik bileşenlerin gerçek tedarik faturalarına (Robotistan ve Trendyol) dayalı **1'er adetlik (tek sistem) prototip birim maliyetleri** ile $100+$ adetlik seri üretim senaryosundaki birim maliyetleri Tablo~\ref{tab:maliyet-analizi}'de ayrıntılı olarak çıkarılmıştır. Yedekli olarak $2$ adet satın alınan bileşenlerin (TCRT5000 sensör, SG90 servo motor, pasif buzzer ve DC vidalı klemens) tabloda tekil ($1$ adet) birim fiyatları esas alınmıştır.
+\section{Donanım Bileşenlerinin Maliyet Analizi}
+Proje kapsamında temin edilen bileşenlerin gerçek satın alma fiyatlarına dayalı tek sistemlik prototip maliyetleri ile 100+ adetlik seri üretim senaryosundaki tahmini birim maliyetler Tablo~\ref{tab:maliyet-analizi}'de verilmiştir. Rampa, huni ve köprüler mukavva atıklarından üretildiği için mekanik maliyet ihmal edilebilir düzeydedir.
 
 \begin{table}[H]
     \centering
-    \caption{CapsuX donanım bileşenlerinin gerçek fatura verilerine göre tekil prototip ve seri üretim maliyet analizi}
+    \caption{CapsuX donanım bileşenlerinin prototip ve seri üretim maliyet analizi}
     \label{tab:maliyet-analizi}
-    \begin{tabular}{p{6.2cm}ccc}
+    \begin{tabular}{L{6.2cm}ccc}
         \toprule
-        \textbf{Bileşen / Malzeme Adı (Marka - Model)} & \textbf{Miktar} & \textbf{Prototip (1 Adet)} & \textbf{Seri Üretim ($100+$)} \\
+        \textbf{Bileşen} & \textbf{Miktar} & \textbf{Prototip} & \textbf{Seri Üretim (100+)} \\
         \midrule
-        AselsanNet AC1080 Full HD Siyah USB Webcam & 1 Adet & $899,00\text{ TL}$ & $620,00\text{ TL}$ \\
-        Arduino Tabanlı UNO R3 Geliştirme Kartı (CH340) & 1 Adet & $237,29\text{ TL}$ & $140,00\text{ TL}$ \\
-        5V 2A DC Adaptör ($5.5\times 2.1\text{ mm}$, $1\text{ m}$ Kablo) & 1 Adet & $142,13\text{ TL}$ & $85,00\text{ TL}$ \\
-        SG90 Servo Motor -- $180^\circ$ (Robotistan) & 1 Adet & $81,91\text{ TL}$ & $48,00\text{ TL}$ \\
-        Büyük Boy Breadboard (Robotistan) & 1 Adet & $61,91\text{ TL}$ & $32,00\text{ TL}$ \\
-        40 Pin Ayrılabilen Dişi-Erkek M-F Jumper ($300\text{ mm}$) & 1 Set & $59,62\text{ TL}$ & $25,00\text{ TL}$ \\
-        40 Pin Ayrılabilen Erkek-Erkek M-M Jumper ($200\text{ mm}$) & 1 Set & $57,82\text{ TL}$ & $24,00\text{ TL}$ \\
-        TCRT5000 Kızılötesi Optik Sensör Modülü (Robopazar) & 1 Adet & $34,44\text{ TL}$ & $18,00\text{ TL}$ \\
-        DC Güç Fişi -- $2.1\text{ mm}$ Dişi Vidalı Klemens & 1 Adet & $10,24\text{ TL}$ & $5,00\text{ TL}$ \\
-        Pasif Buzzer ($3\text{V}-7\text{V}$, $12\text{ mm}$) & 1 Adet & $7,83\text{ TL}$ & $4,00\text{ TL}$ \\
-        5mm Yeşil LED + 5mm Kırmızı LED + $1/4\text{ W } 240\text{ }\Omega$ Direnç & Paket/Set & $45,77\text{ TL}$ & $8,00\text{ TL}$ \\
+        AselsanNet AC1080 Full HD USB Webcam & 1 Adet & $899{,}00\text{ TL}$ & $620{,}00\text{ TL}$ \\
+        Arduino UNO R3 Geliştirme Kartı (CH340) & 1 Adet & $237{,}29\text{ TL}$ & $140{,}00\text{ TL}$ \\
+        5V 2A DC Adaptör ($5.5\times 2.1\text{ mm}$) & 1 Adet & $142{,}13\text{ TL}$ & $85{,}00\text{ TL}$ \\
+        SG90 Servo Motor ($180^\circ$) & 1 Adet & $81{,}91\text{ TL}$ & $48{,}00\text{ TL}$ \\
+        Büyük Boy Breadboard & 1 Adet & $61{,}91\text{ TL}$ & $32{,}00\text{ TL}$ \\
+        40 Pin Dişi-Erkek Jumper ($300\text{ mm}$) & 1 Set & $59{,}62\text{ TL}$ & $25{,}00\text{ TL}$ \\
+        40 Pin Erkek-Erkek Jumper ($200\text{ mm}$) & 1 Set & $57{,}82\text{ TL}$ & $24{,}00\text{ TL}$ \\
+        TCRT5000 Kızılötesi Sensör Modülü & 1 Adet & $34{,}44\text{ TL}$ & $18{,}00\text{ TL}$ \\
+        DC Güç Fişi -- Dişi Vidalı Klemens & 1 Adet & $10{,}24\text{ TL}$ & $5{,}00\text{ TL}$ \\
+        Pasif Buzzer ($3$--$7\text{ V}$)$^{*}$ & 1 Adet & $7{,}83\text{ TL}$ & $4{,}00\text{ TL}$ \\
+        5 mm Yeşil/Kırmızı LED + $240\text{ }\Omega$ Direnç$^{*}$ & Set & $45{,}77\text{ TL}$ & $8{,}00\text{ TL}$ \\
         \midrule
-        \textbf{TOPLAM ELEKTRONİK \& OPTİK DONANIM} & -- & \textbf{$1.637,96\text{ TL}$} & \textbf{$1.009,00\text{ TL}$} \\
+        \textbf{TOPLAM} & -- & \textbf{$1.637{,}96\text{ TL}$} & \textbf{$1.009{,}00\text{ TL}$} \\
         \bottomrule
     \end{tabular}
+    \\[2pt]
+    {\footnotesize $^{*}$ Işıklı/sesli ikaz sistemi için temin edilmiş, nihai prototipe henüz bağlanmamıştır (Bölüm~6).}
 \end{table}
 
-\section{Proje İş-Zaman Çizelgesi ve Görev Planlaması}
-BSM 401 Bilgisayar Mühendisliği Tasarımı dönemi boyunca yürütülen iş paketleri ve teslim takvimi Tablo~\ref{tab:is-zaman}'de gösterilmiştir.
+\section{Proje İş-Zaman Çizelgesi}
+Dönem boyunca yürütülen iş paketleri ve tamamlanma durumları Tablo~\ref{tab:is-zaman}'de verilmiştir.
 
 \begin{table}[H]
     \centering
-    \caption{CapsuX projesi dönem içi iş-zaman çizelgesi ve tamamlanma durumu}
+    \caption{CapsuX projesi iş-zaman çizelgesi ve tamamlanma durumu}
     \label{tab:is-zaman}
-    \begin{tabular}{p{0.8cm}p{5.8cm}p{3.4cm}p{3.6cm}}
+    \begin{tabular}{L{0.9cm}L{5.6cm}L{3.6cm}L{2.5cm}}
         \toprule
-        \textbf{Faz} & \textbf{İş Paketi / Görev Tanımı (Kadir DUYAN)} & \textbf{Tarih Aralığı} & \textbf{Durum} \\
+        \textbf{Faz} & \textbf{İş Paketi} & \textbf{Tarih} & \textbf{Durum} \\
         \midrule
-        \textbf{İP-1} & Literatür taraması, donanım tedariki ve Arduino kesme yazılımı & $01\text{ Eki} - 18\text{ Eki } 2026$ & Tamamlandı ($\%100$) \\
-        \textbf{İP-2} & Qt6 C++ HMI arayüzü, OpenCV 4.14.0 ve AC1080 kamera entegrasyonu & $19\text{ Eki} - 26\text{ Eki } 2026$ & Tamamlandı ($\%100$) \\
-        \textbf{İP-3} & Milimetrik ($710\text{ mm}$) rampa tasarımı ve 1. Tasarım Raporu teslimi & $27\text{ Eki} - 03\text{ Kas } 2026$ & Tamamlandı ($\%100$) \\
-        \textbf{İP-4} & Sabitlenen kameradan kapsül veri seti çekimi ve YOLOv8 eğitimi & $04\text{ Kas} - 20\text{ Kas } 2026$ & Planlandı (2. Rapor) \\
-        \textbf{İP-5} & \texttt{best.onnx} modelinin C++ OpenCV DNN entegrasyonu ve kalibrasyon & $21\text{ Kas} - 03\text{ Ara } 2026$ & Planlandı (3. Rapor) \\
-        \textbf{İP-6} & LED ve Buzzer Andon ikaz sistemi, genel testler ve Final Raporu & $04\text{ Ara} - 20\text{ Ara } 2026$ & Planlandı (4. Rapor) \\
+        \textbf{İP-1} & Literatür taraması, donanım tedariki, Arduino kesme yazılımı & $01$--$18\text{ Eki } 2026$ & Tamamlandı \\
+        \textbf{İP-2} & Qt6 C++ arayüz, OpenCV ve kamera entegrasyonu & $19$--$26\text{ Eki } 2026$ & Tamamlandı \\
+        \textbf{İP-3} & Rampa tasarımı ve 1. Tasarım Raporu & $27\text{ Eki}$--$03\text{ Kas } 2026$ & Tamamlandı \\
+        \textbf{İP-4} & Mukavva prototipin üretimi, sensör/kamera/servo montajı & $04\text{ Kas}$--$03\text{ Ara } 2026$ & Tamamlandı \\
+        \textbf{İP-5} & Kamera ve tetik kalibrasyonu, veri seti toplama, otomatik etiketleme, YOLOv8n eğitimi & $04$--$08\text{ Ara } 2026$ & Tamamlandı \\
+        \textbf{İP-6} & ONNX Runtime entegrasyonu, seri çekim, kapalı çevrim otomatik ayırma & $08\text{ Ara } 2026$ & Tamamlandı \\
+        \textbf{İP-7} & Toplama kutuları, uçtan uca testler, GitHub ve Final Raporu & $09$--$20\text{ Ara } 2026$ & Tamamlandı \\
+        \textbf{İP-8} & LED ve buzzer ile ışıklı/sesli ikaz sistemi & -- & Gelecek çalışma \\
         \bottomrule
     \end{tabular}
 \end{table}

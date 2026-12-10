@@ -1,91 +1,158 @@
 \chapter{YÖNTEM VE SİSTEM TASARIMI}
-Bu bölümde CapsuX kapsül kalite kontrol ve ayırma sisteminin donanım-yazılım blok şeması, veri akış modeli (DFD), UML diyagramları, gereksinim tanımları, sürüm denetim altyapısı ve tahta zemin üzerindeki milimetrik montaj planı açıklanmaktadır.
+Bu bölümde CapsuX sisteminin blok şeması, birimler arası veri akışı, UML modeli, gereksinimleri, kullanılan araçlar ve mekanik tasarımı açıklanmaktadır.
 
-\section{Sistem Blok Şeması ve Veri Akış Modeli (DFD)}
-Geliştirilen sistem; Fiziksel Akış ve Algılama Katmanı, Gömülü Kontrol Katmanı (Arduino UNO) ve Görüntü İşleme / Karar Destek Katmanı (Qt6 C++ ve OpenCV) olmak üzere üç ana birimden oluşmaktadır. Birimler arasındaki donanımsal sinyaller ve yazılımsal veri paketlerinin akış modeli (Data Flow Diagram -- DFD) Şekil~\ref{fig:blok-dfd}'de gösterilmiştir.
+\section{Sistem Blok Şeması ve Veri Akış Modeli}
+Sistem; Fiziksel Akış ve Algılama Katmanı (rampa, sensör, kamera), Gömülü Kontrol Katmanı (Arduino UNO, servo) ve Görüntü İşleme / Karar Katmanı (Qt6 C++, OpenCV, ONNX Runtime) olmak üzere üç ana birimden oluşmaktadır. Birimler arasındaki sinyal ve veri akışı Şekil~\ref{fig:blok-dfd}'de gösterilmiştir.
 
 \begin{figure}[H]
-    \centering
-    \includegraphics[width=0.96\textwidth]{sekiller/blok_ve_veri_akisi.png}
-    \caption{CapsuX sistem mimarisi blok şeması, birimler arası bilgi akışı (DFD) ve UML sıralama modeli}
-    \label{fig:blok-dfd}
+\centering
+\begin{tikzpicture}[
+    scale=0.86, transform shape,
+    font=\small,
+    kutu/.style={draw, rounded corners=3pt, thick, minimum height=1.25cm, inner sep=5pt},
+    ok/.style={-{Latex[length=2.5mm]}, thick},
+    etiket/.style={font=\scriptsize}
+]
+\node[kutu, fill=red!8] (sensor) {\begin{tabular}{@{}c@{}}\textbf{TCRT5000 IR Sensör}\\huni çıkışı\\D0 $\to$ D2 (FALLING)\end{tabular}};
+\node[kutu, fill=blue!8, right=1.4cm of sensor] (ard) {\begin{tabular}{@{}c@{}}\textbf{Arduino UNO}\\INT0 kesmesi, 600 ms kilit\\UART 9600 8N1\\servo PWM (D9)\end{tabular}};
+\node[kutu, fill=green!10, below=1.5cm of ard] (servo) {\begin{tabular}{@{}c@{}}\textbf{SG90 Servo Kol}\\$90^\circ$: açık (yeşil kutu)\\$0^\circ$: red, 650 ms (kırmızı kutu)\end{tabular}};
+\node[kutu, fill=violet!8, below=1.5cm of sensor] (kamera) {\begin{tabular}{@{}c@{}}\textbf{AselsanNet AC1080}\\USB, DirectShow\\640$\times$480, $\sim$30 FPS\end{tabular}};
+\node[kutu, fill=gray!12, right=2.3cm of ard] (qt) {\begin{tabular}{@{}c@{}}\textbf{CapsuX HMI (Qt6 C++)}\\seri port okuma (satır tamponu)\\sensör tetikli seri çekim\\kare puanlama (kırmızı piksel)\end{tabular}};
+\node[kutu, fill=orange!12, below=1.5cm of qt] (ai) {\begin{tabular}{@{}c@{}}\textbf{YoloDetector}\\ONNX Runtime C API\\YOLOv8n (\texttt{best.onnx}), $\sim$30 ms\\karar: sağlam ve $\hat{p}\ge0.80 \Rightarrow$ G\end{tabular}};
+
+\draw[ok] (sensor) -- node[etiket, above]{düşen kenar} (ard);
+\draw[ok] ([yshift=3mm]ard.east) -- node[etiket, above]{\texttt{KAPSUL\_GELDI}} ([yshift=3mm]qt.west);
+\draw[ok] ([yshift=-3mm]qt.west) -- node[etiket, below]{\texttt{G} / \texttt{R}} ([yshift=-3mm]ard.east);
+\draw[ok] (ard) -- node[etiket, right]{PWM} (servo);
+\draw[ok] (kamera.south) -- ++(0,-0.5) -| node[etiket, pos=0.75, right]{kareler} ([xshift=-1.1cm]qt.south west) -- ([xshift=-1.1cm, yshift=4mm]qt.south west) -- ([yshift=4mm]qt.south west);
+\draw[ok] ([xshift=-9mm]qt.south) -- node[etiket, left]{seçilen kare} ([xshift=-9mm]ai.north);
+\draw[ok] ([xshift=9mm]ai.north) -- node[etiket, right]{karar} ([xshift=9mm]qt.south);
+\end{tikzpicture}
+\caption{CapsuX sistem mimarisi blok şeması ve birimler arası veri akışı}
+\label{fig:blok-dfd}
 \end{figure}
 
-Birimler arasındaki bilgi akışı şu sırayla gerçekleşmektedir:
+Bir kapsül için bilgi akışı şu sırayla gerçekleşmektedir:
 \begin{enumerate}
-    \item \textbf{Fiziksel Tetikleme:} V-Huni'den tek sıra halinde giren kapsül, $140.\text{ mm}$ ($14.\text{ cm}$) noktasındaki TCRT5000 IR sensörün altından geçerken sensör çıkışında düşen kenar (\texttt{FALLING}) lojik sinyali oluşur.
-    \item \textbf{Gömülü Kesme ve Seri İletim:} Arduino UNO \texttt{Pin 2} kesme rutini (\texttt{ISR}) devreye girer; $200\text{ ms}$ yazılımsal gürültü sönümleme (debounce) kontrolünden sonra USB-UART hattı üzerinden ($9600\text{ Baud}$, \texttt{8N1}) bilgisayara \texttt{"KAPSUL\_GELDI\textbackslash n"} veri çerçevesini gönderir.
-    \item \textbf{Görüntü Yakalama ve AI Analizi:} Qt6 C++ yazılımı \texttt{onSerialDataReceived()} yuvasında bu mesajı yakalar, AselsanNet endüstriyel USB kameradan (\texttt{cv::VideoCapture}) o anki $1280\times 720$ çözünürlüklü kareyi alır, RGB dönüşümü ve kalite kontrol çıkarımını gerçekleştirir.
-    \item \textbf{Fiziksel Ayırma Komutu:} Karar sağlam ise C++ yazılımı seri porttan tek baytlık \texttt{'G'} komutunu gönderir ve SG90 servo motor $0^\circ$ (paralel) konumunda kalarak kapsülün Yeşil Kutuya akmasını sağlar. Karar kusurlu ise \texttt{'R'} komutu gönderilir; servo motor $45^\circ$ açıya dönerek kapsülü Kırmızı Kutuya yönlendirir.
+    \item \textbf{Fiziksel Tetikleme:} V-huniden tek sıra halinde çıkan kapsül TCRT5000 sensörün önünden geçerken sensör çıkışında düşen kenar oluşur.
+    \item \textbf{Gömülü Kesme ve Seri İletim:} Arduino'nun \texttt{INT0} kesme rutini bir bayrak kurar; son geçerli tetikten $600\text{ ms}$ geçmemişse kenar yok sayılır. Ana döngü bayrağı görünce seri porttan \texttt{KAPSUL\_GELDI} satırını gönderir.
+    \item \textbf{Seri Çekim ve Kare Seçimi:} Qt6 uygulaması mesajı aldığı anda tetik zamanını başlatır ve kalibre edilen gecikme etrafındaki pencere içinde gelen tüm kamera karelerini kırmızı piksel analizine göre puanlar. Kapsülün tam görünüp kadraj ortasına en yakın olduğu kare seçilir.
+    \item \textbf{Yapay Zeka Kararı:} Seçilen kare YOLOv8n modeline verilir. Model kapsülü yalnızca $\%80$ veya üzeri güvenle ``sağlam'' bulursa \texttt{G}, aksi tüm durumlarda \texttt{R} komutu gönderilir.
+    \item \textbf{Fiziksel Ayırma:} \texttt{G} komutunda servo kol $90^\circ$ (yukarıda) kalır ve kapsül düz kanaldan yeşil kutuya düşer. \texttt{R} komutunda kol $0^\circ$'ye inerek düz yolu kapatır, kapsül yan kanaldan kırmızı kutuya kayar ve kol $650\text{ ms}$ sonra tekrar kalkar. Arduino \texttt{KABUL}/\texttt{RED} cevabı ile arayüzdeki sayaçlar güncellenir.
 \end{enumerate}
 
 \section{UML ile Sistem Modellemesi}
-Sistemin nesne yönelimli yazılım mimarisi ve zaman sıralı etkileşimleri Birleşik Modelleme Dili (UML) standartlarına uygun olarak modellenmiştir. Ana arayüz sınıfı olan \texttt{MainWindow}, görüntü yakalama nesnesi (\texttt{cv::VideoCapture m\_cap}), kare zamanlayıcısı (\texttt{QTimer* m\_cameraTimer}), seri haberleşme nesnesi (\texttt{QSerialPort* m\_serial}) ve hata tolerans sayaçlarını (\texttt{m\_emptyFrameCount}) kapsüllemektedir (Encapsulation). Şekil~\ref{fig:blok-dfd}'nin alt bölümünde kapsül geçişinden fiziksel ayrıştırmaya kadar geçen zaman sıralı UML Dizi Diyagramı (Sequence Diagram) yer almaktadır.
+Yazılım iki ana sınıf etrafında kurgulanmıştır. \texttt{MainWindow} sınıfı arayüz bileşenlerini, kamera nesnesini (\texttt{cv::VideoCapture}), kare ve seri çekim zamanlayıcılarını (\texttt{QTimer}), seri port nesnesini (\texttt{QSerialPort}), seri çekim durumunu (en iyi kare, puan, ofset) ve kalıcı ayarları (\texttt{QSettings}) kapsüller. \texttt{YoloDetector} sınıfı ise ONNX Runtime oturumunu, model giriş/çıkış bilgilerini ve ön/son işleme adımlarını kapsüller; dışarıya yalnızca \texttt{load()} ve \texttt{detect()} işlemlerini açar. \texttt{MainWindow}, bir \texttt{YoloDetector} nesnesine sahiptir (kompozisyon). Bir kapsülün algılanmasından ayrılmasına kadar geçen zaman sıralı etkileşim Şekil~\ref{fig:uml-dizi}'de UML dizi diyagramı olarak verilmiştir.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=0.84, transform shape, font=\small,
+    katilimci/.style={draw, thick, fill=gray!10, rounded corners=2pt, minimum width=2.6cm, minimum height=0.9cm},
+    mesaj/.style={-{Latex[length=2.2mm]}, thick},
+    cevap/.style={-{Latex[length=2.2mm]}, thick, dashed}]
+\foreach \x/\ad/\isim in {0/s/{\begin{tabular}{@{}c@{}}TCRT5000\\Sensör\end{tabular}}, 3.4/a/{\begin{tabular}{@{}c@{}}Arduino\\UNO\end{tabular}}, 6.8/q/{\begin{tabular}{@{}c@{}}MainWindow\\(Qt6)\end{tabular}}, 10.2/y/{\begin{tabular}{@{}c@{}}YoloDetector\\(ONNX RT)\end{tabular}}, 13.6/v/{\begin{tabular}{@{}c@{}}SG90\\Servo\end{tabular}}} {
+    \node[katilimci] (\ad) at (\x,0) {\isim};
+    \draw[gray, dashed] (\ad.south) -- (\x,-8.2);
+}
+\draw[mesaj] (0,-1.3) -- node[above, font=\scriptsize]{düşen kenar (t = 0)} (3.4,-1.3);
+\draw[mesaj] (3.4,-2.2) -- node[above, font=\scriptsize]{\texttt{KAPSUL\_GELDI}} (6.8,-2.2);
+\draw[mesaj] (6.8,-3.0) -- ++(0.6,0) -- ++(0,-0.7) node[right, font=\scriptsize, pos=0.5]{\begin{tabular}{@{}l@{}}seri çekim:\\kare puanlama\end{tabular}} -- ++(-0.6,0);
+\draw[mesaj] (6.8,-4.6) -- node[above, font=\scriptsize]{\texttt{detect(en iyi kare)}} (10.2,-4.6);
+\draw[cevap] (10.2,-5.4) -- node[above, font=\scriptsize]{sınıf, güven ($\sim$30 ms)} (6.8,-5.4);
+\draw[mesaj] (6.8,-6.3) -- node[above, font=\scriptsize]{\texttt{G} / \texttt{R} (t $\approx$ 360--640 ms)} (3.4,-6.3);
+\draw[mesaj] (3.4,-7.0) -- node[above, font=\scriptsize]{$90^\circ$ / $0^\circ$ (650 ms)} (13.6,-7.0);
+\draw[cevap] (3.4,-7.8) -- node[above, font=\scriptsize]{\texttt{KABUL} / \texttt{RED}} (6.8,-7.8);
+\end{tikzpicture}
+\caption{Kapsül algılamadan fiziksel ayırmaya kadar UML dizi (sequence) diyagramı}
+\label{fig:uml-dizi}
+\end{figure}
 
 \section{Yazılım ve Donanım Gereksinim Listesi}
-Sistemin fonksiyonel ve fonksiyonel olmayan yazılım gereksinimleri ile donanım programlama/konfigürasyon gereksinimleri Tablo~\ref{tab:gereksinimler}'de tanımlanmıştır.
+Sistemin fonksiyonel ve fonksiyonel olmayan gereksinimleri Tablo~\ref{tab:gereksinimler}'de tanımlanmıştır.
 
 \begin{table}[H]
     \centering
-    \caption{CapsuX yazılım ve donanım konfigürasyon gereksinimleri tablosu}
+    \caption{CapsuX yazılım ve donanım gereksinimleri}
     \label{tab:gereksinimler}
-    \begin{tabular}{p{1.8cm}p{3.2cm}p{8.8cm}}
+    \begin{tabular}{L{1.6cm}L{2.8cm}L{8.6cm}}
         \toprule
-        \textbf{Kod} & \textbf{Kategori} & \textbf{Gereksinim Açıklaması ve Konfigürasyon Parametresi} \\
+        \textbf{Kod} & \textbf{Kategori} & \textbf{Gereksinim} \\
         \midrule
-        \textbf{GRK-01} & Gömülü Kesme & TCRT5000 sensörü Arduino \texttt{Pin 2} (\texttt{INT0}) bacağına bağlanmalı ve \texttt{attachInterrupt(0, ..., FALLING)} ile $200\text{ ms}$ debounce uygulanmalıdır. \\
-        \textbf{GRK-02} & Servo PWM & SG90 servo motor Arduino \texttt{Pin 9} PWM çıkışına bağlanmalı; başlangıçta ve sağlam kararda $0^\circ$, red kararında $45^\circ$ açıya konumlanmalıdır. \\
-        \textbf{GRK-03} & Seri Protokol & Bilgisayar ve Arduino arasındaki UART haberleşmesi $9600\text{ Baud}$, $8$ veri biti, eşliksiz (\texttt{No Parity}), $1$ durdurma biti (\texttt{8N1}) olarak yapılandırılmalıdır. \\
-        \textbf{GRK-04} & Kamera Akışı & Harici USB kamera DirectShow (\texttt{CAP\_DSHOW}) ile $1280\times 720$ çözünürlük, $30\text{ FPS}$ hız ve \texttt{CAP\_PROP\_BUFFERSIZE = 1} ile sıfır gecikmeli çalışmalıdır. \\
-        \textbf{GRK-05} & Çoklu Kamera & Operatör, HMI arayüzündeki seçim kutusundan (\texttt{cmbCamera}) çalışma zamanında harici kamera, dahili kamera ve simülasyon arasında geçiş yapabilmelidir. \\
-        \textbf{GRK-06} & Fail-Safe & Kamera veya seri port bağlantısı koptuğunda ya da üst üste $60$ boş kare geldiğinde sistem çökmeden güvenli duruş (Fail-Safe) moduna geçmelidir. \\
+        \textbf{GRK-01} & Gömülü Kesme & TCRT5000 çıkışı Arduino \texttt{Pin 2} (\texttt{INT0}) girişine bağlanmalı, \texttt{FALLING} kesmesi kullanılmalı ve tek kapsülün çift tetik üretmesi $600\text{ ms}$ kilitle engellenmelidir. \\
+        \textbf{GRK-02} & Servo Ayırıcı & SG90 servo \texttt{Pin 9}'a bağlanmalı; normal ve sağlam kararda $90^\circ$ (açık), red kararında $0^\circ$'ye inip $650\text{ ms}$ sonra $90^\circ$'ye dönmelidir. \\
+        \textbf{GRK-03} & Seri Protokol & UART haberleşmesi $9600\text{ Baud}$, \texttt{8N1} olmalı; komutlar satır sonu ile ayrılmalı ve parçalı gelen veriler tamponlanmalıdır. \\
+        \textbf{GRK-04} & Kamera Akışı & Kamera DirectShow ile açılmalı, hareketli kapsülü yakalayabilmek için en az $\sim$30 FPS sağlanmalı; MJPG desteklenmiyorsa çözünürlük otomatik olarak $640\times 480$'e düşürülmelidir. \\
+        \textbf{GRK-05} & Yapay Zeka & Model GPU olmadan çalışmalı, tek kare çıkarımı $50\text{ ms}$'nin altında olmalı ve karar kapsül servoya ulaşmadan gönderilmelidir. \\
+        \textbf{GRK-06} & Güvenli Karar & Yalnızca $\hat{p}\ge 0.80$ güvenle ``sağlam'' bulunan kapsül geçmeli; hatalı, kararsız veya bulunamayan her kapsül reddedilmelidir. \\
+        \textbf{GRK-07} & Fail-Safe & Kamera koptuğunda (üst üste 60 boş kare), model veya DLL bulunamadığında uygulama çökmemeli, uyarı vererek güvenli moda geçmelidir. \\
+        \textbf{GRK-08} & Kalıcı Ayar & Tetik gecikmesi, parlaklık ve pozlama değerleri kaydedilmeli ve program yeniden açıldığında geri yüklenmelidir. \\
         \bottomrule
     \end{tabular}
 \end{table}
 
 \section{Kullanılan Araçlar, Teknolojiler ve Sürüm Denetim Sistemi}
-Projenin geliştirilmesinde endüstriyel C++ ekosistemi ve modern yazılım mühendisliği araçları kullanılmıştır:
 \begin{itemize}
-    \item \textbf{Programlama Dili ve Arayüz Çatısı:} C++17 standardı, Qt 6.12.0 (\texttt{QtWidgets}, \texttt{QtSerialPort}, \texttt{QtGui}) ve MinGW GCC 13.1.0 ($64\text{-bit}$) derleyicisi.
-    \item \textbf{Bilgisayarlı Görü ve Yapay Zeka:} OpenCV 4.14.0 (\texttt{core}, \texttt{imgproc}, \texttt{videoio}, \texttt{dnn}) ve YOLOv8 (\texttt{ONNX Runtime / OpenCV DNN}) mimarisi.
-    \item \textbf{Yapılandırma ve Derleme Sistemi:} CMake 3.16+ ve Ninja yapı otomasyon aracı.
-    \item \textbf{Gömülü Yazılım Geliştirme:} Arduino IDE 2.x ve AVR-GCC araç zinciri.
-    \item \textbf{Sürüm Denetim Sistemi (VCS):} Kaynak kodların, CMake yapılandırmalarının ve teknik dokümantasyonun sürüm kontrolü için \textbf{Git} ve \textbf{GitHub} (\texttt{github.com/Kadirduyan/CapsuX-Industrial-Inspection}) kullanılmış; ayrıca tek tıkla otomatik commit ve push sağlayan \texttt{otomatik\_guncelle.bat} betiği geliştirilmiştir.
+    \item \textbf{Programlama dili ve arayüz:} C++17, Qt 6.12.0 (\texttt{QtWidgets}, \texttt{QtSerialPort}), MinGW GCC 13.1 (64 bit).
+    \item \textbf{Bilgisayarlı görü:} OpenCV 4.14.0 (\texttt{videoio}, \texttt{imgproc}) -- kamera yakalama ve renk dönüşümü.
+    \item \textbf{Yapay zeka:} Ultralytics YOLOv8n (eğitim), Google Colab NVIDIA T4 GPU, ONNX (opset 12) ve ONNX Runtime 1.20.1 C API (çıkarım).
+    \item \textbf{Veri hazırlama:} Arayüze entegre veri seti çekim modu ve PowerShell ile yazılmış otomatik etiketleme betiği (\texttt{autolabel.ps1}).
+    \item \textbf{Yapılandırma ve derleme:} CMake 3.16+, Ninja, \texttt{windeployqt}.
+    \item \textbf{Gömülü yazılım:} Arduino IDE 2.x ve AVR-GCC araç zinciri.
+    \item \textbf{Sürüm denetimi:} Git ve GitHub (\url{https://github.com/Kadirduyan/CapsuX-Industrial-Inspection}).
 \end{itemize}
 
-\section{Milimetrik ve Santimetrik Mekanik Rampa Tasarımı}
-Kapsüllerin sensör ve kamera altından sabit hızda, tek sıra halinde ve yansımasız biçimde geçebilmesi için $750\text{ mm} \times 200\text{ mm}$ ($75\text{ cm} \times 20\text{ cm}$) boyutlarında düz bir ahşap/MDF zemin üzerinde toplam $710\text{ mm}$ ($71\text{ cm}$) uzunluğunda eğimli bir rampa sistemi tasarlanmıştır. Sistemin genel tasarım görünümü Şekil~\ref{fig:sistem-tasarimi}'de, tahta zemin üzerindeki milimetrik ve santimetrik CAD montaj şeması ise Şekil~\ref{fig:cad-sema}'da sunulmuştur.
+\section{Mekanik Tasarım ve Fiziksel Prototip}
+Projenin başında, kapsüllerin sensör ve kamera altından tek sıra halinde ve yansımasız geçebilmesi için Şekil~\ref{fig:sistem-tasarimi}'deki kavramsal tasarım hazırlanmıştır. Prototip üretimi sırasında mukavva ile çalışmanın kolaylığı, kamera görüş alanı ve servo kolun erişimi dikkate alınarak ölçüler revize edilmiş; nihai ölçüler Tablo~\ref{tab:prototip-olculer}'de verilmiştir.
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.96\textwidth]{sekiller/sistem_tasarimi.png}
-    \caption{CapsuX kapsül inceleme ve ayırma sistemi genel mekanik ve donanım tasarım şeması}
+    \caption{CapsuX başlangıç kavramsal tasarım şeması (prototip ölçüleri Tablo~\ref{tab:prototip-olculer}'de revize edilmiştir)}
     \label{fig:sistem-tasarimi}
+\end{figure}
+
+\begin{table}[H]
+    \centering
+    \caption{Nihai fiziksel prototipin bileşenleri ve ölçüleri}
+    \label{tab:prototip-olculer}
+    \begin{tabular}{L{3.4cm}L{10.0cm}}
+        \toprule
+        \textbf{Bileşen} & \textbf{Uygulanan Tasarım} \\
+        \midrule
+        Taban & $50\times 22\text{ cm}$ kalın mukavva tabla \\
+        Rampa & $43\times 8\text{ cm}$, mat siyah kaplı; üç kademeli kare kule ile eğim verilmiştir \\
+        Koridor ve V-huni & Girişte V-huni; $2.2\text{ cm}$ genişlik, $2\text{ cm}$ yükseklik kanal (tek kapsül geçişi) \\
+        IR sensör & Huni çıkışında, mukavva köprüye vidalı TCRT5000 modülü \\
+        Kamera & Sensörden $\sim$15 cm ileride, rampaya paralel mukavva köprü üzerinde, yoldan $\sim$10--11 cm yukarıda \\
+        Servo ayırıcı & Rampa çıkışında, 4 cm'lik yan kapıyı kapatan çubuk kollu SG90 \\
+        Toplama kutuları & Rampa sonunda yeşil (sağlam, düz yol) ve kırmızı (hatalı, yan kanal) kutular \\
+        Test kapsülü & $\sim$1.5 cm boyunda kırmızı kapsül \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Üretilen prototipin üstten ve yandan görünümü Şekil~\ref{fig:prototip-ust-yan}'de, toplama kutuları ve operatör bilgisayarı ile birlikte nihai hali Şekil~\ref{fig:son-prototip}'te verilmiştir.
+
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{sekiller/sistem_ust_gorunum.jpg}
+        \caption{Üstten görünüm}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{sekiller/sistem_yan_gorunum.jpg}
+        \caption{Yandan görünüm}
+    \end{subfigure}
+    \caption{Mukavva rampa prototipi: huni çıkışında IR sensör, ortada kamera köprüsü, sonda servo kol}
+    \label{fig:prototip-ust-yan}
 \end{figure}
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.96\textwidth]{sekiller/milimetrik_cad_sema.png}
-    \caption{Tahta zemin üzerinde üst görünüş (kuşbakışı) ve yan görünüş milimetrik/santimetrik montaj cetveli}
-    \label{fig:cad-sema}
+    \includegraphics[height=0.62\textheight]{sekiller/son_prototip.jpg}
+    \caption{CapsuX nihai prototipi: V-huni ve sensör, kamera köprüsü, servo kol, yeşil/kırmızı toplama kutuları, Arduino ve breadboard}
+    \label{fig:son-prototip}
 \end{figure}
-
-Tahta zemin üzerinde sol baştan ($X = 0\text{ mm}$) sağ çıkışa ($X = 710\text{ mm}$) kadar tüm donanım bileşenlerinin yatay konumları, boyutları ve yükseklik ($Z$) koordinatları Tablo~\ref{tab:milimetrik-montaj}'de eksiksiz olarak verilmiştir.
-
-\begin{table}[H]
-    \centering
-    \caption{Tahta zemin üzerinde milimetrik (mm) ve santimetrik (cm) donanım yerleşim tablosu}
-    \label{tab:milimetrik-montaj}
-    \begin{tabular}{p{0.5cm}p{3.2cm}p{2.9cm}p{3.5cm}p{3.5cm}}
-        \toprule
-        \textbf{No} & \textbf{Bileşen Adı} & \textbf{Yatay Konum ($X$)} & \textbf{Boyut / Mesafe} & \textbf{Yükseklik ($Z$) ve Açı} \\
-        \midrule
-        \textbf{0} & Ahşap / MDF Zemin & $0 - 750\text{ mm}$ ($75\text{ cm}$) & Boy: $75\text{ cm}$, En: $20\text{ cm}$ & $Z = 0\text{ mm}$ (Referans) \\
-        \textbf{1} & V-Huni (Tek Sıra) & $0 - 60\text{ mm}$ ($0 - 6.\text{ cm}$) & Boy: $6\text{ cm}$, Boğaz: $10\text{ mm}$ & Huni: $4\text{ cm}$, Yerden: $8.5\text{ cm}$ \\
-        \textbf{2} & TCRT5000 IR Sensör & $140\text{ mm}$ ($14.\text{ cm}$) & Huniden $80\text{ mm}$ ($8\text{ cm}$) ileride & Rampadan $15\text{ mm}$ ($1.5\text{ cm}$) üstte \\
-        \textbf{3} & AselsanNet Kamera & Merkez: $200\text{ mm}$ ($20.\text{ cm}$) & FOV: $120\text{ mm}$ ($14-26.\text{ cm}$) & Rampadan $90\text{ mm}$ ($9\text{ cm}$), $90^\circ$ Dik \\
-        \textbf{4} & Eğimli Rampa Kanalı & $260 - 560\text{ mm}$ ($26-56.\text{ cm}$) & Boy: $30\text{ cm}$, İç En: $25\text{ mm}$ & Sol: $8.5\text{ cm}\to$ Sağ: $6\text{ cm}$ ($\%8$) \\
-        \textbf{5} & SG90 Servo + Kutular & Servo: $560\text{ mm}$ ($56.\text{ cm}$) & Bölge: $15\text{ cm}$, Kanat: $8\text{ cm}$ & Servo: $4\text{ cm}$, Kutular: $8\times 8\times 6\text{ cm}$ \\
-        \bottomrule
-    \end{tabular}
-\end{table}

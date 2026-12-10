@@ -1,36 +1,35 @@
 \chapter{LİTERATÜR VE TEORİK ÇERÇEVE}
-Endüstriyel otomasyon sistemlerinde makine görüsü (machine vision) ve derin öğrenme algoritmalarının birleştirilmesi, üretim hatlarında insan müdahalesini en aza indirerek $\%99$'un üzerinde denetim doğruluğuna ulaşılmasını mümkün kılmıştır \cite{galata2021pharma,wang2020capsule}. Bu bölümde CapsuX sisteminin dayandığı matematiksel, mekanik, donanımsal ve yazılımsal kuramsal çerçeve sunulmaktadır.
+Endüstriyel otomasyon sistemlerinde makine görüsü ve derin öğrenme algoritmalarının birleştirilmesi, üretim hatlarında insan müdahalesini en aza indirerek yüksek denetim doğruluğuna ulaşılmasını mümkün kılmıştır \cite{galata2021pharma,wang2020capsule}. Bu bölümde CapsuX sisteminin dayandığı kuramsal çerçeve sunulmaktadır.
 
 \section{Endüstriyel Görüntü İşleme ve Farmasötik Kalite Kontrol}
-Literatürde farmasötik kapsül ve tabletlerin görsel denetimi için klasik görüntü işleme teknikleri (Kenar bulma, Canny filtresi, morfolojik işlemler ve renk eşikleme) ile modern Evrişimli Sinir Ağları (CNN) birlikte kullanılmaktadır \cite{bradski2000opencv,wang2020capsule}. Klasik yöntemler aydınlatma değişimlerine ve yüzey yansımalarına karşı hassas iken, tek aşamalı nesne tespit mimarisi olan YOLO (You Only Look Once) ailesi ve özellikle YOLOv8 mimarisi, bir görüntüyü tek bir ileri besleme (forward pass) adımında işleyerek hem nesne konumunu (bounding box) hem de kusur sınıfı olasılığını gerçek zamanlı ($>30\text{ FPS}$) olarak üretebilmektedir \cite{redmon2016yolo,jocher2023yolov8}.
+Literatürde farmasötik kapsül ve tabletlerin görsel denetimi için klasik görüntü işleme teknikleri (kenar bulma, morfolojik işlemler, renk eşikleme) ile evrişimli sinir ağları (CNN) birlikte kullanılmaktadır \cite{bradski2000opencv,wang2020capsule}. Klasik yöntemler aydınlatma değişimlerine ve yüzey yansımalarına karşı hassasken, tek aşamalı nesne tespit mimarisi olan YOLO ailesi bir görüntüyü tek bir ileri besleme adımında işleyerek hem nesnenin konumunu (sınırlayıcı kutu) hem de sınıf olasılığını gerçek zamanlı olarak üretebilmektedir \cite{redmon2016yolo,jocher2023yolov8}. Bu çalışmada, sınırlı işlem gücüne sahip bir dizüstü bilgisayarda GPU olmadan çalışabilmesi için ailenin en küçük üyesi olan YOLOv8n (yaklaşık 3 milyon parametre) tercih edilmiştir. Eğitilen model, platformdan bağımsız ONNX biçimine aktarılarak ONNX Runtime çıkarım motoru ile C++ uygulamasında çalıştırılmıştır \cite{onnxruntime2024}.
 
-\section{Matematiksel Formülasyon ve Eğimli Rampa Kinematik Modeli}
-CapsuX sisteminde motorlu bir konveyör bant yerine, mekanik titreşimi ve enerji tüketimini azaltmak amacıyla yerçekimi destekli eğimli bir akış kanalı (rampa) tasarlanmıştır. Rampanın yatay düzlemle yaptığı eğim açısı $\alpha$, giriş yüksekliği $h_{\text{sol}} = 85\text{ mm}$ ($8.5\text{ cm}$), çıkış yüksekliği $h_{\text{sag}} = 60\text{ mm}$ ($6.0\text{ cm}$) ve eğimli kanal uzunluğu $L_{\text{rampa}} = 300\text{ mm}$ ($30\text{ cm}$) olmak üzere Denklem~(2.1) ile ifade edilir:
+Sistemde iki tür görüntü işleme birlikte kullanılmaktadır: (i) tetik sonrasındaki kareler arasından kapsülün tam ve kadraj ortasında göründüğü kareyi seçmek için hızlı, renk tabanlı klasik bir puanlama; (ii) seçilen karede kapsülün sağlam mı hatalı mı olduğuna karar vermek için derin öğrenme modeli. Böylece pahalı olan derin öğrenme çıkarımı her kapsül için yalnızca bir kez çalıştırılmaktadır.
 
-\begin{equation}
-\tan(\alpha) = \frac{h_{\text{sol}} - h_{\text{sag}}}{L_{\text{rampa}}} = \frac{85 - 60}{300} \approx 0.0833 \implies \alpha \approx 4.6^\circ \quad (\%8\text{ Eğim})
-\end{equation}
-
-Kapsülün mat siyah kaplamalı rampa yüzeyindeki dinamik sürtünme katsayısı $\mu_k$ ve yerçekimi ivmesi $g = 9.81\text{ m/s}^2$ dikkate alındığında, kapsülün rampa boyunca net ivmesi $a_{\text{net}}$ ve $x$ mesafesini alma süresi $t(x)$ Denklem~(2.2) ile modellenir:
+\section{Eğimli Rampa Kinematik Modeli}
+CapsuX sisteminde motorlu bir konveyör bant yerine, mekanik karmaşıklığı ve enerji tüketimini azaltmak amacıyla yerçekimi destekli eğimli bir kanal kullanılmıştır. Eğim açısı $\alpha$ ve kapsül ile mat siyah yüzey arasındaki dinamik sürtünme katsayısı $\mu_k$ olmak üzere, durgun bırakılan kapsülün net ivmesi ve $x$ mesafesini alma süresi Denklem~(2.1) ile modellenir:
 
 \begin{equation}
 a_{\text{net}} = g \cdot \left(\sin\alpha - \mu_k \cos\alpha\right), \qquad t(x) = \sqrt{\frac{2x}{a_{\text{net}}}}
 \end{equation}
 
-Kamera tarafından yakalanan $I \in \mathbb{R}^{H \times W \times 3}$ boyutundaki RGB görüntü karesi üzerinde derin öğrenme tabanlı sınıflandırma ve kusur tespiti problemi ise öğrenilebilir ağırlık parametreleri $\theta$ olmak üzere Denklem~(2.3)'teki gibi tanımlanır:
+El yapımı prototipte $\mu_k$ ve kapsülün sensöre giriş hızı her bırakışta değiştiğinden, sistemin zamanlaması kuramsal hesap yerine ölçümle kalibre edilmiştir. Sensör ile kamera kadrajının ortası arasındaki yaklaşık $\Delta x \approx 15\text{ cm}$'lik mesafe ortalama $\Delta t \approx 450\text{ ms}$'de alınmaktadır; bu da kapsülün bu bölgedeki ortalama hızının $\bar{v} = \Delta x / \Delta t \approx 0.33\text{ m/s}$ olduğunu göstermektedir. Hızdaki değişkenlik nedeniyle tek bir sabit gecikme ile fotoğraf çekmek yerine bu gecikme etrafında bir kare penceresi incelenmektedir (Bölüm~4.5).
+
+\section{Derin Öğrenme Tabanlı Karar Formülasyonu}
+Kameradan alınan $I \in \mathbb{R}^{H \times W \times 3}$ boyutundaki RGB görüntü, oranı korunarak $640\times 640$ boyutuna yerleştirilir (letterbox) ve YOLOv8n modeline verilir. Model, $N = 8400$ aday kutu için 4 kutu koordinatı ve 2 sınıf skoru içeren $1\times 6\times 8400$ boyutlu bir çıktı üretir. En yüksek sınıf skoruna sahip aday seçilerek tahmin edilen sınıf $\hat{y}$ ve güven skoru $\hat{p}$ elde edilir. Mikrodenetleyiciye gönderilen karar komutu $K$, Denklem~(2.2)'deki güvenli taraf kuralıyla belirlenir:
 
 \begin{equation}
-\hat{y}, \hat{p} = f_{\text{YOLOv8}}(I;\theta), \qquad K = 
-\begin{cases} 
-\text{'G' (Kabul -- Servo } 0^\circ\text{)}, & \text{eğer } \hat{y} = \text{Sağlam ve } \hat{p} \ge \tau \\
-\text{'R' (Red -- Servo } 45^\circ\text{)}, & \text{diğer durumlarda}
+\hat{y}, \hat{p} = f_{\text{YOLOv8n}}(I;\theta), \qquad K =
+\begin{cases}
+\text{G (kabul, kol } 90^\circ\text{)}, & \hat{y} = \text{sağlam ve } \hat{p} \ge \tau \\
+\text{R (red, kol } 0^\circ\text{)}, & \text{diğer durumlarda}
 \end{cases}
 \end{equation}
 
-Burada $\hat{y}$ tahmin edilen sınıfı, $\hat{p} \in [0,1]$ modelin güven skorunu (confidence score), $\tau = 0.85$ kabul eşik değerini ve $K$ mikrodenetleyiciye gönderilen seri port karar komutunu göstermektedir.
+Burada $\theta$ modelin öğrenilmiş ağırlıklarını, $\tau = 0.80$ kabul eşiğini göstermektedir. ``Diğer tüm durumlar''; modelin kapsülü hatalı bulmasını, sağlam bulup yeterince emin olmamasını ve görüntüde hiç kapsül bulamamasını kapsar. İlaç üretiminde hatalı bir kapsülün geçmesi, sağlam bir kapsülün fire verilmesinden çok daha maliyetli olduğundan sistem, kararsız kaldığı her durumda reddetme yönünde hata yapacak şekilde tasarlanmıştır.
 
 \section{Donanım Mimarisi}
-Sistemin gömülü donanım katmanı, deterministik tepki süresi sağlamak üzere kesme (interrupt) güdümlü bir yapıda kurgulanmıştır. Kızılötesi verici LED ($950\text{ nm}$) ve fototransistör alıcıdan oluşan TCRT5000 optik sensörü, kapsül sensörün $15\text{ mm}$ altından geçtiği anda dijital çıkışını lojik \texttt{HIGH} ($5\text{ V}$) seviyesinden lojik \texttt{LOW} ($0\text{ V}$) seviyesine çekmektedir. Arduino UNO R3 üzerindeki \texttt{Pin 2} (\texttt{INT0}) dış kesme bacağı düşen kenar (\texttt{FALLING}) modunda yapılandırılarak ana döngüden bağımsız biçimde anlık tetikleme üretmektedir. Ayırma katmanında ise $50\text{ Hz}$ ($20\text{ ms}$ periyotlu) PWM sinyali ile sürülen SG90 mikro servo motor kullanılmıştır.
+Sistemin gömülü katmanı, deterministik tepki süresi sağlamak üzere kesme güdümlü bir yapıda kurgulanmıştır. Kızılötesi verici LED ve fototransistör alıcıdan oluşan TCRT5000 modülü, kapsül önünden geçtiğinde dijital çıkışını lojik seviye değiştirerek bildirir. Arduino UNO üzerindeki \texttt{Pin 2} (\texttt{INT0}) dış kesme girişi düşen kenar (\texttt{FALLING}) modunda yapılandırılarak ana döngüden bağımsız anlık tetikleme sağlanmıştır. Ayırma katmanında $50\text{ Hz}$ PWM ile sürülen SG90 mikro servo motor kullanılmıştır.
 
 \section{Yazılım Mimarisi}
-Masaüstü kontrol yazılımı, olay güdümlü (event-driven) Qt6 sinyal-yuva (\texttt{Signal-Slot}) mimarisi üzerinde C++17 diliyle geliştirilmiştir \cite{blanchette2008qt}. Görüntü yakalama döngüsü (\texttt{QTimer} -- $30\text{ ms}$) ve asenkron seri port okuma olayları (\texttt{QSerialPort::readyRead}) birbirini bloklamayacak şekilde ayrıştırılmış; OpenCV \texttt{cv::Mat} matris yapıları doğrudan bellek kopyalamasız olarak Qt \texttt{QImage} nesnelerine dönüştürülerek arayüzde yüksek kare hızında görselleştirilmiştir.
+Masaüstü yazılımı, olay güdümlü Qt6 sinyal-yuva (\texttt{signal-slot}) mimarisi üzerinde C++17 ile geliştirilmiştir \cite{blanchette2008qt}. Kamera karesi yakalama ($30\text{ ms}$ periyotlu \texttt{QTimer}), asenkron seri port okuma (\texttt{QSerialPort::readyRead}) ve tetik sonrası seri çekim zamanlayıcısı birbirini bloklamayacak şekilde ayrıştırılmıştır. Yapay zeka çıkarımı, yalnızca seri çekimin sonunda seçilen tek kare üzerinde çalıştırılarak arayüzün akıcılığı korunmuştur.
